@@ -10,12 +10,26 @@ import { useBlock } from '../context/BlockContext'
 import { useAgreementCheck, useMonthlyReminder } from '../hooks/useAgreement'
 import ReminderModal from '../components/ReminderModal'
 
+const normalizeBlockKey = (raw = '') => {
+    const clean = String(raw || '')
+        .trim()
+        .toUpperCase()
+        .replace(/^BLOK\s*/i, '')
+        .replace(/[\s._-]+/g, '')
+    const match = clean.match(/^([A-Z]+)0*(\d+)$/)
+    if (match) {
+        return `${match[1]}${parseInt(match[2], 10)}`
+    }
+    return clean
+}
+
 export default function CekStatus() {
     const [searchBlok, setSearchBlok] = useState('')
+    const [lastSearched, setLastSearched] = useState('')
     const [selectedResident, setSelectedResident] = useState(null)
     const [showAgreementWarning, setShowAgreementWarning] = useState(false)
 
-    const { residents } = useResidents()
+    const { residents, loading: residentsLoading } = useResidents()
     const { payments } = usePayments()
     const { blockId, blockName, isBlockSpecific, urlPrefix } = useBlock()
 
@@ -25,9 +39,11 @@ export default function CekStatus() {
 
     const handleSearch = (e) => {
         e.preventDefault()
-        const found = residents.find(r =>
-            r.blok_rumah.toLowerCase() === searchBlok.toLowerCase().trim()
-        )
+        const raw = searchBlok.trim()
+        if (!raw) return
+        setLastSearched(raw.toUpperCase())
+        const targetKey = normalizeBlockKey(raw)
+        const found = residents.find(r => normalizeBlockKey(r.blok_rumah) === targetKey)
         setSelectedResident(found || 'not_found')
         setShowAgreementWarning(false)
     }
@@ -96,15 +112,20 @@ export default function CekStatus() {
                                 <input
                                     type="text"
                                     value={searchBlok}
-                                    onChange={(e) => setSearchBlok(e.target.value)}
-                                    placeholder={blockId ? `Masukkan nomor blok (contoh: ${blockId}1, ${blockId}2)` : "Masukkan nomor blok rumah"}
+                                    onChange={(e) => {
+                                        setSearchBlok(e.target.value)
+                                        if (selectedResident === 'not_found') {
+                                            setSelectedResident(null)
+                                        }
+                                    }}
+                                    placeholder={blockId ? `Masukkan nomor blok (contoh: ${blockId}1, ${blockId}-1, ${blockId}10)` : "Masukkan nomor blok rumah (contoh: A1, B1)"}
                                     className="form-input search-input-large"
                                     required
                                 />
                             </div>
-                            <button type="submit" className="btn btn-primary btn-lg">
+                            <button type="submit" className="btn btn-primary btn-lg" disabled={residentsLoading || !searchBlok.trim()}>
                                 <Search size={18} />
-                                Cek Status
+                                {residentsLoading ? 'Memuat...' : 'Cek Status'}
                             </button>
                         </form>
                     </div>
@@ -114,9 +135,17 @@ export default function CekStatus() {
                         <div className="cek-status-result card">
                             <div className="cek-status-not-found">
                                 <XCircle size={48} className="text-danger" />
-                                <h3>Blok Tidak Ditemukan</h3>
-                                <p>Blok rumah "{searchBlok}" tidak terdaftar dalam sistem.</p>
-                                <p className="text-muted">Pastikan Anda memasukkan nomor blok yang benar.</p>
+                                <h3>{residents.length === 0 ? `Data Pelanggan ${blockName} Belum Tersedia` : 'Blok Tidak Ditemukan'}</h3>
+                                {residents.length === 0 ? (
+                                    <p className="text-muted">
+                                        Saat ini belum ada data pelanggan {blockName} yang terdaftar di database Internet Sakinah. Silakan hubungi admin blok.
+                                    </p>
+                                ) : (
+                                    <>
+                                        <p>Blok rumah "{lastSearched}" tidak terdaftar pada {blockName}.</p>
+                                        <p className="text-muted">Pastikan Anda memasukkan nomor blok yang benar (dengan atau tanpa strip, contoh: {blockId ? `${blockId}1 / ${blockId}-1` : 'B1 / B-1'}).</p>
+                                    </>
+                                )}
                             </div>
                         </div>
                     )}
