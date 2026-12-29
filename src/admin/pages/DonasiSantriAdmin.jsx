@@ -19,11 +19,14 @@ import {
     X,
     SlidersHorizontal,
     Users,
-    Receipt
+    Receipt,
+    QrCode,
+    ImagePlus
 } from 'lucide-react';
 import {
     DEFAULT_SETTINGS,
     DEFAULT_SHEET_URL,
+    DEFAULT_WHATSAPP_NUMBER,
     PAYMENT_METHODS,
     QUARTER_LABELS,
     TRANSACTION_TYPES,
@@ -100,21 +103,53 @@ CREATE POLICY "santri_tx_full_access" ON public.santri_donasi_transactions FOR A
 CREATE POLICY "santri_daily_full_access" ON public.santri_transport_daily FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 INSERT INTO public.santri_donasi_settings (tahun, min_donation, transport_rate) VALUES (2027, 15000, 15000) ON CONFLICT (tahun) DO NOTHING;`;
 
+const QRIS_MIGRATION_SNIPPET = `ALTER TABLE public.santri_donasi_settings ADD COLUMN IF NOT EXISTS qris_image_url TEXT DEFAULT '';
+ALTER TABLE public.santri_donasi_settings ADD COLUMN IF NOT EXISTS whatsapp_number TEXT DEFAULT '6285247515122';`;
+
+const compressQrisImageFile = (file) =>
+    new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca gambar'));
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Format gambar tidak valid'));
+            img.onload = () => {
+                const maxSide = 720;
+                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/png'));
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
 export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
-    const [selectedYear, setSelectedYear] = useState(2027);
-    const [availableYears, setAvailableYears] = useState([2027]);
+    const selectedYear = 2027;
     const [subTab, setSubTab] = useState('overview'); // overview | transaksi | transportasi | rekap
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [storageMode, setStorageMode] = useState('supabase');
     const [needsSqlSetup, setNeedsSqlSetup] = useState(false);
+    const [needsQrisMigration, setNeedsQrisMigration] = useState(false);
     const [copiedSql, setCopiedSql] = useState(false);
+    const [copiedQrisSql, setCopiedQrisSql] = useState(false);
 
     const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS });
     const [settingsDraft, setSettingsDraft] = useState({
         min_donation: 15000,
         transport_rate: 15000,
-        sheet_url: DEFAULT_SHEET_URL
+        sheet_url: DEFAULT_SHEET_URL,
+        qris_image_url: '',
+        whatsapp_number: DEFAULT_WHATSAPP_NUMBER
     });
     const [analytics, setAnalytics] = useState(null);
     const [toast, setToast] = useState(null);
@@ -147,6 +182,7 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
     });
 
     const fileInputRef = useRef(null);
+    const qrisFileInputRef = useRef(null);
 
     const showToast = (type, message) => {
         setToast({ type, message });
@@ -157,12 +193,14 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
         const res = await loadDonasiSantriYear(year);
         setStorageMode(res.storageMode);
         setNeedsSqlSetup(Boolean(res.needsSqlSetup));
-        setAvailableYears(Array.from(new Set([2026, 2027, 2028, ...(res.availableYears || [])])).sort((a, b) => b - a));
+        setNeedsQrisMigration(Boolean(res.needsQrisMigration));
         setSettings(res.settings);
         setSettingsDraft({
             min_donation: Number(res.settings?.min_donation ?? 15000),
             transport_rate: Number(res.settings?.transport_rate ?? 15000),
-            sheet_url: res.settings?.sheet_url || DEFAULT_SHEET_URL
+            sheet_url: res.settings?.sheet_url || DEFAULT_SHEET_URL,
+            qris_image_url: res.settings?.qris_image_url || '',
+            whatsapp_number: res.settings?.whatsapp_number || DEFAULT_WHATSAPP_NUMBER
         });
         setSyncOptions((prev) => ({
             ...prev,
@@ -230,16 +268,48 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
                 min_donation: Number(settingsDraft.min_donation) || 15000,
                 transport_rate: Number(settingsDraft.transport_rate) || 15000,
                 sheet_url: settingsDraft.sheet_url,
+                qris_image_url: settingsDraft.qris_image_url,
+                whatsapp_number: settingsDraft.whatsapp_number,
                 updated_by: adminName
             },
             storageMode
         );
         setBusy(false);
         if (res.success) {
-            showToast('success', 'Pengaturan aturan & audit berhasil disimpan.');
+            if (res.needsQrisMigration) {
+                setNeedsQrisMigration(true);
+                showToast('success', 'Aturan disimpan. Jalankan SQL kolom QRIS agar gambar QRIS tersimpan ke semua perangkat warga.');
+            } else {
+                setNeedsQrisMigration(false);
+                showToast('success', 'Pengaturan aturan, QRIS & WhatsApp berhasil disimpan.');
+            }
             fetchYearData(selectedYear);
         } else {
             showToast('error', res.error || 'Gagal menyimpan pengaturan.');
+        }
+    };
+
+    const handleQrisUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const dataUrl = await compressQrisImageFile(file);
+            setSettingsDraft((prev) => ({ ...prev, qris_image_url: dataUrl }));
+            showToast('success', 'Gambar QRIS siap. Klik "Simpan Pengaturan" untuk menerapkan ke publik.');
+        } catch (err) {
+            showToast('error', err.message || 'Gagal memproses gambar QRIS.');
+        } finally {
+            e.target.value = '';
+        }
+    };
+
+    const handleCopyQrisSql = async () => {
+        try {
+            await navigator.clipboard.writeText(QRIS_MIGRATION_SNIPPET);
+            setCopiedQrisSql(true);
+            setTimeout(() => setCopiedQrisSql(false), 2500);
+        } catch {
+            showToast('error', 'Gagal menyalin SQL. Buka file sql/donasi_santri_qris_migration.sql.');
         }
     };
 
@@ -261,10 +331,9 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
                 `Sinkronisasi berhasil: ${res.transactionsImported} baris transaksi & ${res.dailyImported} hari transportasi (${res.tahun}).`
             );
             if (res.tahun && res.tahun !== selectedYear) {
-                setSelectedYear(res.tahun);
-            } else {
-                fetchYearData(selectedYear);
+                showToast('success', `Sinkronisasi selesai (${res.transactionsImported} baris).`);
             }
+            fetchYearData(selectedYear);
         } else {
             showToast('error', res.error || 'Gagal sinkronisasi Google Sheet.');
         }
@@ -408,6 +477,22 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
                 </div>
             )}
 
+            {needsQrisMigration && !needsSqlSetup && (
+                <div className="dsa-setup-banner">
+                    <div className="dsa-setup-text">
+                        <strong>Tambahkan Kolom QRIS &amp; WhatsApp di Supabase</strong>
+                        <p>
+                            Agar gambar QRIS yang diunggah tampil di seluruh HP warga, jalankan SQL singkat di{' '}
+                            <code>sql/donasi_santri_qris_migration.sql</code> pada Supabase SQL Editor.
+                        </p>
+                    </div>
+                    <button type="button" className="dsa-btn dsa-btn-amber" onClick={handleCopyQrisSql}>
+                        {copiedQrisSql ? <Check size={16} /> : <Copy size={16} />}
+                        <span>{copiedQrisSql ? 'SQL Disalin!' : 'Salin SQL QRIS'}</span>
+                    </button>
+                </div>
+            )}
+
             {toast && (
                 <div className={`dsa-toast ${toast.type}`} role="status">
                     <span>{toast.message}</span>
@@ -434,18 +519,12 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
                 </div>
 
                 <div className="dsa-toolbar-actions">
-                    <select
+                    <span
                         className="dsa-year-select"
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(Number(e.target.value))}
-                        aria-label="Pilih Tahun Anggaran"
+                        style={{ display: 'inline-flex', alignItems: 'center' }}
                     >
-                        {availableYears.map((y) => (
-                            <option key={y} value={y}>
-                                Tahun {y}
-                            </option>
-                        ))}
-                    </select>
+                        Tahun 2027
+                    </span>
 
                     <button
                         type="button"
@@ -669,7 +748,7 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
                         <div className="dsa-panel-head">
                             <h3>
                                 <SlidersHorizontal size={18} />
-                                <span>Parameter Aturan, Audit &amp; Sumber Google Sheet ({selectedYear})</span>
+                                <span>Parameter Aturan, QRIS, WhatsApp &amp; Google Sheet ({selectedYear})</span>
                             </h3>
                         </div>
                         <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -703,17 +782,96 @@ export default function DonasiSantriAdmin({ adminName = 'Ardy' }) {
                                     />
                                 </div>
                             </div>
+
+                            <div className="dsa-form-row">
+                                <div className="dsa-field">
+                                    <label>Nomor WhatsApp Konfirmasi (Pak Ardy)</label>
+                                    <input
+                                        type="text"
+                                        className="dsa-input"
+                                        placeholder="085247515122 atau 6285247515122"
+                                        value={settingsDraft.whatsapp_number}
+                                        onChange={(e) =>
+                                            setSettingsDraft({ ...settingsDraft, whatsapp_number: e.target.value })
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="dsa-field">
+                                    <label>URL Google Sheet Sumber (Akses Publik)</label>
+                                    <input
+                                        type="url"
+                                        className="dsa-input"
+                                        value={settingsDraft.sheet_url}
+                                        onChange={(e) =>
+                                            setSettingsDraft({ ...settingsDraft, sheet_url: e.target.value })
+                                        }
+                                    />
+                                </div>
+                            </div>
+
                             <div className="dsa-field">
-                                <label>URL Google Sheet Sumber (Akses Publik / Anyone with link)</label>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                    <QrCode size={15} />
+                                    <span>Gambar QRIS Donasi Santri (Tampil di Halaman Publik saat diklik warga)</span>
+                                </label>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+                                    <button
+                                        type="button"
+                                        className="dsa-btn dsa-btn-slate"
+                                        onClick={() => qrisFileInputRef.current?.click()}
+                                    >
+                                        <ImagePlus size={16} />
+                                        <span>Upload Gambar QRIS</span>
+                                    </button>
+                                    <input
+                                        ref={qrisFileInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleQrisUpload}
+                                        style={{ display: 'none' }}
+                                    />
+                                    {settingsDraft.qris_image_url && (
+                                        <button
+                                            type="button"
+                                            className="dsa-btn dsa-btn-danger"
+                                            onClick={() => setSettingsDraft({ ...settingsDraft, qris_image_url: '' })}
+                                        >
+                                            <Trash2 size={15} />
+                                            <span>Hapus QRIS</span>
+                                        </button>
+                                    )}
+                                </div>
                                 <input
-                                    type="url"
+                                    type="text"
                                     className="dsa-input"
-                                    value={settingsDraft.sheet_url}
+                                    style={{ marginTop: '0.4rem' }}
+                                    placeholder="Atau tempel URL gambar QRIS (opsional)"
+                                    value={settingsDraft.qris_image_url}
                                     onChange={(e) =>
-                                        setSettingsDraft({ ...settingsDraft, sheet_url: e.target.value })
+                                        setSettingsDraft({ ...settingsDraft, qris_image_url: e.target.value })
                                     }
                                 />
+                                {settingsDraft.qris_image_url && (
+                                    <div
+                                        style={{
+                                            marginTop: '0.65rem',
+                                            background: '#ffffff',
+                                            padding: '0.75rem',
+                                            borderRadius: '0.75rem',
+                                            width: 'fit-content',
+                                            maxWidth: '220px'
+                                        }}
+                                    >
+                                        <img
+                                            src={settingsDraft.qris_image_url}
+                                            alt="Pratinjau QRIS"
+                                            style={{ display: 'block', width: '100%', height: 'auto', borderRadius: '0.4rem' }}
+                                        />
+                                    </div>
+                                )}
                             </div>
+
                             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                                 <button type="submit" className="dsa-btn dsa-btn-emerald" disabled={busy}>
                                     <Save size={16} />

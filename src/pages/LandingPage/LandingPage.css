@@ -595,9 +595,28 @@
 }
 
 .gs-quick-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   font-size: 0.9375rem;
   font-weight: 700;
   color: var(--gs-ink);
+}
+
+.gs-active-pill {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: var(--gs-gold-bg);
+  border: 1px solid var(--gs-gold-border);
+  color: var(--gs-gold);
+}
+
+.gs-quick-item.is-featured-santri {
+  border-color: var(--gs-emerald);
+  background: var(--gs-emerald-tint);
 }
 
 .gs-quick-desc {
@@ -811,6 +830,18 @@
   border-radius: 6px;
 }
 
+/* Highlighted Active Program Band (Donasi Santri 2027) */
+.gs-quick-item.is-santri-active {
+  border-color: var(--gs-gold-border);
+  background: var(--gs-gold-bg);
+}
+
+.gs-santri-band {
+  margin-top: 1.25rem;
+  margin-bottom: 0;
+  border-left-color: var(--gs-gold);
+}
+
 /* Supporting Services Grid (3 breakpoints: 1 col -> 2 col -> 3 col) */
 .gs-supporting-grid {
   display: grid;
@@ -826,8 +857,28 @@
 
 @media (min-width: 1024px) {
   .gs-supporting-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.gs-service-card.is-active-program {
+  border-left: 4px solid var(--gs-emerald);
+}
+
+.gs-service-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: auto;
+  padding-top: 0.85rem;
+}
+
+.gs-service-actions .gs-service-link {
+  margin-top: 0;
+}
+
+.gs-service-link.is-secondary {
+  color: var(--gs-gold);
 }
 
 .gs-service-card {

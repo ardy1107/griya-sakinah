@@ -37,13 +37,50 @@ export const PAYMENT_METHODS = ['Transfer', 'Cash'];
 export const DEFAULT_SHEET_URL =
     'https://docs.google.com/spreadsheets/d/1bqJxDsSlHvlxoNkUNAMX5lv-DthNVso96OSt7MHNJP8/edit?usp=sharing';
 
+export const DEFAULT_WHATSAPP_NUMBER = '6285247515122';
+
 export const DEFAULT_SETTINGS = {
     tahun: 2027,
     min_donation: 15000,
     transport_rate: 15000,
     sheet_url: DEFAULT_SHEET_URL,
+    qris_image_url: '',
+    whatsapp_number: DEFAULT_WHATSAPP_NUMBER,
     last_synced_at: null
 };
+
+export function normalizeWhatsappNumber(phone) {
+    const digits = String(phone || DEFAULT_WHATSAPP_NUMBER).replace(/\D/g, '');
+    if (!digits) return DEFAULT_WHATSAPP_NUMBER;
+    if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+    if (digits.startsWith('8')) return `62${digits}`;
+    return digits;
+}
+
+export function buildDonationWhatsAppMessage({ nama, nominal, metode, catatan, tahun = 2027 }) {
+    const lines = [
+        `Assalamu'alaikum Pak Ardy, saya ingin konfirmasi Donasi Santri Musholla As-Sakinah (${tahun}):`,
+        `• Nama Donatur: ${String(nama || '-').trim()}`,
+        `• Nominal: ${formatRupiah(nominal)}`,
+        `• Metode Bayar: ${metode || 'QRIS'}`
+    ];
+    if (catatan && String(catatan).trim()) {
+        lines.push(`• Catatan: ${String(catatan).trim()}`);
+    }
+    lines.push('');
+    if (metode === 'QRIS') {
+        lines.push('Berikut saya lampirkan screenshot bukti pembayaran QRIS. Jazakumullahu khairan.');
+    } else {
+        lines.push('Mohon info waktu/tempat penyerahan donasi tunainya. Jazakumullahu khairan.');
+    }
+    return lines.join('\n');
+}
+
+export function buildDonationWhatsAppUrl(phone, payload) {
+    const waNumber = normalizeWhatsappNumber(phone);
+    const message = buildDonationWhatsAppMessage(payload);
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+}
 
 export function formatRupiah(amount) {
     const num = Number(amount) || 0;

@@ -14,7 +14,8 @@ import {
     ArrowUpRight,
     LayoutDashboard,
     MapPin,
-    ShieldCheck
+    ShieldCheck,
+    QrCode
 } from 'lucide-react';
 import PengurusLoginModal from '../../components/PengurusLoginModal';
 import { clearSSOSession } from '../../shared/utils/hashUtils';
@@ -387,6 +388,19 @@ const LandingPage = () => {
                                     </span>
                                     <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
                                 </Link>
+
+                                <Link to="/donasi-santri" className="gs-quick-item is-santri-active">
+                                    <span className="gs-quick-icon">
+                                        <QrCode size={20} aria-hidden="true" />
+                                    </span>
+                                    <span className="gs-quick-body">
+                                        <span className="gs-quick-title">Donasi Santri As-Sakinah</span>
+                                        <span className="gs-quick-desc">
+                                            Program aktif 2027 • Transparansi, QRIS &amp; konfirmasi WA
+                                        </span>
+                                    </span>
+                                    <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
+                                </Link>
                             </div>
                         </aside>
                     </div>
@@ -465,6 +479,36 @@ const LandingPage = () => {
                                 );
                             })}
                         </div>
+
+                        {/* Program Aktif 2027: Donasi Santri Musholla As-Sakinah (di bawah Musholla) */}
+                        <article className="gs-flagship-card gs-santri-band">
+                            <div className="gs-flagship-main">
+                                <div className="gs-flagship-top">
+                                    <span className="gs-service-index">05 · Program Donasi Santri</span>
+                                    <span className="gs-flagship-tag">Program Berjalan 2027</span>
+                                </div>
+                                <h3 className="gs-flagship-title">Donasi Santri Musholla As-Sakinah</h3>
+                                <p className="gs-flagship-desc">
+                                    Dukung transportasi dan kegiatan santri As-Sakinah tahun 2027. Laporan pemasukan, daftar lengkap donatur, dan kehadiran harian tercatat terbuka untuk seluruh warga.
+                                </p>
+                                <div className="gs-tag-row">
+                                    <span className="gs-tag">Minimal Rp 15.000</span>
+                                    <span className="gs-tag">Bayar QRIS &amp; Tunai</span>
+                                    <span className="gs-tag">Konfirmasi WA Pak Ardy</span>
+                                </div>
+                            </div>
+
+                            <div className="gs-flagship-actions">
+                                <Link to="/donasi-santri" className="gs-btn gs-btn-primary">
+                                    <span>Lihat Transparansi 2027</span>
+                                    <ArrowUpRight size={18} aria-hidden="true" />
+                                </Link>
+                                <Link to="/donasi-santri/konfirmasi" className="gs-btn gs-btn-outline">
+                                    <QrCode size={17} aria-hidden="true" />
+                                    <span>Donasi QRIS / Konfirmasi WA</span>
+                                </Link>
+                            </div>
+                        </article>
                     </div>
                 </section>
 
@@ -529,6 +573,7 @@ const LandingPage = () => {
                             <Link to="/angsuran">Angsuran</Link>
                             <Link to="/internet">Internet</Link>
                             <Link to="/musholla">Musholla</Link>
+                            <Link to="/donasi-santri">Donasi Santri</Link>
                             <Link to="/komunitas">Komunitas</Link>
                         </nav>
                     </div>

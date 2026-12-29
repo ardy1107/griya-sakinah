@@ -13,6 +13,7 @@ const AngsuranApp = lazy(() => import('./modules/angsuran/App'));
 const InternetApp = lazy(() => import('./modules/internet/App'));
 const MushollaApp = lazy(() => import('./modules/musholla/App'));
 const DonasiSantriPublic = lazy(() => import('./pages/DonasiSantriPublic/DonasiSantriPublic'));
+const DonasiSantriKonfirmasi = lazy(() => import('./pages/DonasiSantriPublic/DonasiSantriKonfirmasi'));
 const AdminApp = lazy(() => import('./admin/App'));
 const CommunityApp = lazy(() => import('./community/App'));
 const WargaPortal = lazy(() => import('./pages/WargaPortal/WargaPortal'));
@@ -101,6 +102,11 @@ function App() {
                         <Route path="/donasi-santri" element={
                             <ModuleErrorBoundary moduleName="Donasi Santri">
                                 <DonasiSantriPublic />
+                            </ModuleErrorBoundary>
+                        } />
+                        <Route path="/donasi-santri/konfirmasi" element={
+                            <ModuleErrorBoundary moduleName="Konfirmasi Donasi Santri">
+                                <DonasiSantriKonfirmasi />
                             </ModuleErrorBoundary>
                         } />
 

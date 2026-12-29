@@ -386,6 +386,290 @@
   color: rgba(236, 253, 245, 0.78);
 }
 
+.dsp-hero-cta-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 560px) {
+  .dsp-hero-cta-row {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.dsp-hero-cta-primary,
+.dsp-hero-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.6rem 1rem;
+  border-radius: 13px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.18s ease;
+}
+
+.dsp-hero-cta-primary {
+  background: #fbbf24;
+  color: #1f1603;
+  border: none;
+}
+
+.dsp-hero-cta-primary:hover {
+  background: #fcd34d;
+}
+
+.dsp-hero-cta-secondary {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.dsp-hero-cta-secondary:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* QRIS & Konfirmasi Bottom Sheet / Desktop Modal */
+.dsp-donate-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 130;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .dsp-donate-backdrop {
+    align-items: center;
+    padding: 1rem;
+  }
+}
+
+.dsp-donate-sheet {
+  width: 100%;
+  max-width: 540px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--dsp-surface);
+  color: var(--dsp-ink);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  padding: 0.9rem 1.15rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .dsp-donate-sheet {
+    border-radius: 22px;
+    padding: 1.25rem 1.4rem;
+  }
+}
+
+/* Hero Donation CTA Row */
+.dsp-hero-cta-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 520px) {
+  .dsp-hero-cta-row {
+    grid-template-columns: 1.35fr 1fr;
+  }
+}
+
+.dsp-hero-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.65rem 1rem;
+  border-radius: 13px;
+  border: none;
+  background: #fbbf24;
+  color: #1c1917;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.dsp-hero-btn-primary:hover {
+  background: #fcd34d;
+}
+
+.dsp-hero-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 48px;
+  padding: 0.65rem 1rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.dsp-hero-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Responsive Modal / Bottom-Sheet for QRIS Donation */
+.dsp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .dsp-modal-backdrop {
+    align-items: center;
+    padding: 1rem;
+  }
+}
+
+.dsp-modal-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--dsp-surface);
+  color: var(--dsp-ink);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  padding: 0.9rem 1.15rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.32);
+}
+
+@media (min-width: 640px) {
+  .dsp-modal-panel {
+    border-radius: 20px;
+    padding: 1.25rem 1.4rem;
+    border: 1px solid var(--dsp-border);
+  }
+}
+
+.dsp-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.dsp-modal-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.dsp-hero-cta-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 560px) {
+  .dsp-hero-cta-row {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.dsp-hero-cta-primary,
+.dsp-hero-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.6rem 1rem;
+  border-radius: 13px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.18s ease;
+}
+
+.dsp-hero-cta-primary {
+  background: #fbbf24;
+  color: #1f1603;
+  border: none;
+}
+
+.dsp-hero-cta-primary:hover {
+  background: #fcd34d;
+}
+
+.dsp-hero-cta-secondary {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.dsp-hero-cta-secondary:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* QRIS & Konfirmasi Bottom Sheet / Desktop Modal */
+.dsp-donate-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 130;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .dsp-donate-backdrop {
+    align-items: center;
+    padding: 1rem;
+  }
+}
+
+.dsp-donate-sheet {
+  width: 100%;
+  max-width: 540px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--dsp-surface);
+  color: var(--dsp-ink);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  padding: 0.9rem 1.15rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .dsp-donate-sheet {
+    border-radius: 22px;
+    padding: 1.25rem 1.4rem;
+  }
+}
+
 .dsp-mini-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -17,7 +17,9 @@ import {
     ShieldCheck,
     Search,
     X,
-    Award
+    Award,
+    QrCode,
+    MessageCircle
 } from 'lucide-react';
 import {
     ResponsiveContainer,
@@ -40,18 +42,19 @@ import {
     isExpenseType
 } from '../../utils/donasiSantriAnalytics';
 import { loadDonasiSantriYear } from '../../services/donasiSantriService';
+import DonationQrisFlow from '../../components/DonasiSantri/DonationQrisFlow';
 import './DonasiSantriPublic.css';
 
 export default function DonasiSantriPublic() {
     const [theme, setTheme] = useState(() =>
         localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
     );
-    const [selectedYear, setSelectedYear] = useState(2027);
-    const [availableYears, setAvailableYears] = useState([2027]);
+    const selectedYear = 2027;
     const [activeTab, setActiveTab] = useState('ringkasan'); // ringkasan | transaksi | transportasi | rekap
     const [loading, setLoading] = useState(true);
     const [analytics, setAnalytics] = useState(null);
     const [settings, setSettings] = useState(null);
+    const [donateModal, setDonateModal] = useState({ open: false, initialStep: 'donate' });
 
     const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
     const [desktopFilterOpen, setDesktopFilterOpen] = useState(false);
@@ -77,9 +80,6 @@ export default function DonasiSantriPublic() {
         setLoading(true);
         loadDonasiSantriYear(selectedYear).then((res) => {
             if (!mounted) return;
-            setAvailableYears(
-                Array.from(new Set([2026, 2027, 2028, ...(res.availableYears || [])])).sort((a, b) => b - a)
-            );
             setSettings(res.settings);
             setAnalytics(res.analytics);
             setLoading(false);
@@ -243,18 +243,12 @@ export default function DonasiSantriPublic() {
                     </div>
 
                     <div className="dsp-header-actions">
-                        <select
+                        <span
                             className="dsp-year-select"
-                            value={selectedYear}
-                            onChange={(e) => setSelectedYear(Number(e.target.value))}
-                            aria-label="Pilih Tahun Anggaran"
+                            style={{ display: 'inline-flex', alignItems: 'center' }}
                         >
-                            {availableYears.map((y) => (
-                                <option key={y} value={y}>
-                                    {y}
-                                </option>
-                            ))}
-                        </select>
+                            2027
+                        </span>
 
                         <button
                             type="button"
@@ -362,6 +356,25 @@ export default function DonasiSantriPublic() {
                                             Transport: {formatRupiah(kpis.totalTransportHarian)}
                                         </span>
                                     </div>
+                                </div>
+
+                                <div className="dsp-hero-cta-row">
+                                    <button
+                                        type="button"
+                                        className="dsp-hero-cta-primary"
+                                        onClick={() => setDonateModal({ open: true, initialStep: 'donate' })}
+                                    >
+                                        <QrCode size={18} />
+                                        <span>Salurkan Donasi (QRIS / Tunai)</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="dsp-hero-cta-secondary"
+                                        onClick={() => setDonateModal({ open: true, initialStep: 'confirm' })}
+                                    >
+                                        <MessageCircle size={18} />
+                                        <span>Konfirmasi ke WA Pak Ardy</span>
+                                    </button>
                                 </div>
                             </div>
 
@@ -1154,6 +1167,42 @@ export default function DonasiSantriPublic() {
                     )}
                 </button>
             </nav>
+
+            {/* QRIS & Konfirmasi WA Modal / Bottom Sheet (Hidden until tapped) */}
+            {donateModal.open && (
+                <div
+                    className="dsp-donate-backdrop"
+                    onClick={() => setDonateModal((prev) => ({ ...prev, open: false }))}
+                >
+                    <div className="dsp-donate-sheet" onClick={(e) => e.stopPropagation()}>
+                        <div className="dsp-sheet-handle" />
+                        <div className="dsp-sheet-head">
+                            <div>
+                                <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
+                                    Salurkan Donasi Santri
+                                </h2>
+                                <span style={{ fontSize: '0.75rem', color: 'var(--dsp-muted)' }}>
+                                    Musholla As-Sakinah • Tahun 2027
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                className="dsp-icon-btn"
+                                onClick={() => setDonateModal((prev) => ({ ...prev, open: false }))}
+                                aria-label="Tutup panel donasi"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <DonationQrisFlow
+                            key={donateModal.initialStep}
+                            settings={settings}
+                            initialStep={donateModal.initialStep}
+                        />
+                    </div>
+                </div>
+            )}
 
             {/* Mobile Filter Bottom Sheet */}
             {mobileSheetOpen && (

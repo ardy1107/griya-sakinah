@@ -3,11 +3,13 @@ import { supabaseAngsuran } from '../lib/multiSupabase';
 import {
     DEFAULT_SETTINGS,
     DEFAULT_SHEET_URL,
+    DEFAULT_WHATSAPP_NUMBER,
     computeDonasiSantriAnalytics,
     generateCalendarDaysForYear,
     getDayNameFromDate,
     getGoogleSheetExportUrl,
     getMonthLabelFromDate,
+    normalizeWhatsappNumber,
     parseWorkbookBuffer
 } from '../utils/donasiSantriAnalytics';
 
@@ -50,6 +52,17 @@ const isTableMissingError = (error) => {
         error.code === '42P01' ||
         msg.includes('could not find the table') ||
         msg.includes('does not exist')
+    );
+};
+
+const isMissingColumnError = (error) => {
+    if (!error) return false;
+    const msg = String(error.message || '').toLowerCase();
+    return (
+        error.code === 'PGRST204' ||
+        error.code === '42703' ||
+        msg.includes('qris_image_url') ||
+        msg.includes('whatsapp_number')
     );
 };
 
@@ -176,7 +189,17 @@ export async function loadDonasiSantriYear(tahun = 2027) {
             throw firstErr;
         }
 
-        const settings = settingsRes.data || { ...DEFAULT_SETTINGS, tahun: yearNum };
+        const dbSettings = settingsRes.data || { ...DEFAULT_SETTINGS, tahun: yearNum };
+        const localStore = readLocalStore();
+        const localSettings = localStore.settingsByYear?.[String(yearNum)] || {};
+        const settings = {
+            ...DEFAULT_SETTINGS,
+            ...dbSettings,
+            qris_image_url: dbSettings.qris_image_url || localSettings.qris_image_url || '',
+            whatsapp_number: normalizeWhatsappNumber(
+                dbSettings.whatsapp_number || localSettings.whatsapp_number || DEFAULT_WHATSAPP_NUMBER
+            )
+        };
         const availableYears = Array.from(
             new Set([yearNum, ...(allYearsRes.data || []).map((r) => Number(r.tahun))])
         ).sort((a, b) => b - a);
@@ -186,6 +209,7 @@ export async function loadDonasiSantriYear(tahun = 2027) {
         return {
             storageMode: 'supabase',
             needsSqlSetup: false,
+            needsQrisMigration: dbSettings && !Object.prototype.hasOwnProperty.call(dbSettings, 'qris_image_url'),
             availableYears,
             settings,
             analytics: computeDonasiSantriAnalytics(txRes.data || [], mergedDaily, settings)
@@ -209,22 +233,29 @@ export async function loadDonasiSantriYear(tahun = 2027) {
 
 export async function saveDonasiSantriSettings(tahun, updates, storageMode = 'supabase') {
     const yearNum = Number(tahun) || 2027;
-    const payload = {
+    const basePayload = {
         tahun: yearNum,
         min_donation: Number(updates.min_donation ?? 15000),
         transport_rate: Number(updates.transport_rate ?? 15000),
         sheet_url: updates.sheet_url ?? DEFAULT_SHEET_URL,
         updated_by: updates.updated_by || 'Ardy'
     };
+    const fullPayload = {
+        ...basePayload,
+        qris_image_url: updates.qris_image_url ?? '',
+        whatsapp_number: normalizeWhatsappNumber(updates.whatsapp_number || DEFAULT_WHATSAPP_NUMBER)
+    };
+
+    // Always cache QRIS/WA in localStore as immediate fallback
+    const localStore = readLocalStore();
+    localStore.settingsByYear[String(yearNum)] = {
+        ...(localStore.settingsByYear[String(yearNum)] || DEFAULT_SETTINGS),
+        ...fullPayload
+    };
+    writeLocalStore(localStore);
 
     if (storageMode !== 'supabase' || !isSupabaseConfigured()) {
-        const store = readLocalStore();
-        store.settingsByYear[String(yearNum)] = {
-            ...(store.settingsByYear[String(yearNum)] || DEFAULT_SETTINGS),
-            ...payload
-        };
-        writeLocalStore(store);
-        return { success: true, data: store.settingsByYear[String(yearNum)] };
+        return { success: true, data: localStore.settingsByYear[String(yearNum)] };
     }
 
     const db = await resolveSupabaseClient();
@@ -232,9 +263,23 @@ export async function saveDonasiSantriSettings(tahun, updates, storageMode = 'su
 
     const { data, error } = await db
         .from('santri_donasi_settings')
-        .upsert(payload, { onConflict: 'tahun' })
+        .upsert(fullPayload, { onConflict: 'tahun' })
         .select()
         .single();
+
+    if (error && isMissingColumnError(error)) {
+        const fallbackRes = await db
+            .from('santri_donasi_settings')
+            .upsert(basePayload, { onConflict: 'tahun' })
+            .select()
+            .single();
+        if (fallbackRes.error) return { success: false, error: fallbackRes.error.message };
+        return {
+            success: true,
+            needsQrisMigration: true,
+            data: { ...fallbackRes.data, ...fullPayload }
+        };
+    }
 
     if (error) return { success: false, error: error.message };
     return { success: true, data };

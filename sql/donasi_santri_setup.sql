@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS public.santri_donasi_settings (
     min_donation BIGINT NOT NULL DEFAULT 15000 CHECK (min_donation >= 0),
     transport_rate BIGINT NOT NULL DEFAULT 15000 CHECK (transport_rate >= 0),
     sheet_url TEXT DEFAULT 'https://docs.google.com/spreadsheets/d/1bqJxDsSlHvlxoNkUNAMX5lv-DthNVso96OSt7MHNJP8/edit?usp=sharing',
+    qris_image_url TEXT DEFAULT '',
+    whatsapp_number TEXT DEFAULT '6285247515122',
     last_synced_at TIMESTAMPTZ,
     updated_by TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
