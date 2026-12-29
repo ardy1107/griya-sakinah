@@ -550,7 +550,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  margin-bottom: 1rem;
 }
 
 .gs-quick-item {
@@ -1015,6 +1014,11 @@
   font-size: 0.8125rem;
   color: var(--gs-muted);
   margin-top: 0.2rem;
+}
+
+.gs-about-icon {
+  color: var(--gs-emerald-text);
+  flex-shrink: 0;
 }
 
 /* ==========================================================================

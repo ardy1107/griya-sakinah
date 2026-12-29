@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
     Home,
     Wifi,
@@ -11,11 +11,10 @@ import {
     X,
     LogIn,
     LogOut,
-    ShieldCheck,
-    KeyRound,
     ArrowUpRight,
     LayoutDashboard,
-    MapPin
+    MapPin,
+    ShieldCheck
 } from 'lucide-react';
 import PengurusLoginModal from '../../components/PengurusLoginModal';
 import { clearSSOSession } from '../../shared/utils/hashUtils';
@@ -48,8 +47,6 @@ const getDashboardTarget = (session) => {
 };
 
 const LandingPage = () => {
-    const navigate = useNavigate();
-
     const [theme, setTheme] = useState(() => {
         const saved = localStorage.getItem('theme');
         return saved === 'dark' ? 'dark' : 'light';
@@ -57,7 +54,6 @@ const LandingPage = () => {
 
     const [activeSession, setActiveSession] = useState(() => readActiveSession());
     const [loginModalOpen, setLoginModalOpen] = useState(false);
-    const [loginInitialTab, setLoginInitialTab] = useState('portal');
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     useEffect(() => {
@@ -88,9 +84,8 @@ const LandingPage = () => {
         setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
     };
 
-    const openLoginModal = useCallback((tab = 'portal') => {
+    const openLoginModal = useCallback(() => {
         setMobileMenuOpen(false);
-        setLoginInitialTab(tab);
         setLoginModalOpen(true);
     }, []);
 
@@ -102,30 +97,6 @@ const LandingPage = () => {
         clearSSOSession();
         setActiveSession(null);
         setMobileMenuOpen(false);
-    };
-
-    const handleAngsuranAdminClick = () => {
-        if (
-            activeSession &&
-            ['super_admin', 'superadmin', 'admin_angsuran', 'developer', 'admin'].includes(
-                activeSession.role
-            )
-        ) {
-            navigate('/angsuran/admin/dashboard');
-            return;
-        }
-        openLoginModal('angsuran');
-    };
-
-    const handlePortalAdminClick = () => {
-        if (
-            activeSession &&
-            ['super_admin', 'superadmin'].includes(activeSession.role)
-        ) {
-            navigate('/admin/dashboard');
-            return;
-        }
-        openLoginModal('portal');
     };
 
     const supportingServices = [
@@ -168,13 +139,10 @@ const LandingPage = () => {
     ];
 
     const dashboardRoute = getDashboardTarget(activeSession);
-    const dashboardLabel = activeSession?.name
-        ? `Dashboard ${activeSession.name.split(' ')[0]}`
-        : 'Buka Dashboard';
 
     return (
         <div className="gs-landing">
-            {/* Header */}
+            {/* Header (Single Admin Login Trigger) */}
             <header className="gs-header">
                 <div className="gs-container gs-header-inner">
                     <a href="#beranda" className="gs-brand">
@@ -223,13 +191,13 @@ const LandingPage = () => {
                             <div className="gs-session-actions">
                                 <Link to={dashboardRoute} className="gs-login-cta">
                                     <LayoutDashboard size={17} aria-hidden="true" />
-                                    <span>{dashboardLabel}</span>
+                                    <span>Dashboard</span>
                                 </Link>
                                 <button
                                     type="button"
                                     className="gs-logout-btn"
                                     onClick={handleLogout}
-                                    aria-label="Keluar dari sesi pengurus"
+                                    aria-label="Keluar dari sesi admin"
                                 >
                                     <LogOut size={17} aria-hidden="true" />
                                 </button>
@@ -238,10 +206,10 @@ const LandingPage = () => {
                             <button
                                 type="button"
                                 className="gs-login-cta"
-                                onClick={() => openLoginModal('portal')}
+                                onClick={openLoginModal}
                             >
                                 <LogIn size={17} aria-hidden="true" />
-                                <span>Masuk Pengurus</span>
+                                <span>Login Admin</span>
                             </button>
                         )}
                     </nav>
@@ -275,10 +243,10 @@ const LandingPage = () => {
                             <button
                                 type="button"
                                 className="gs-mobile-login-btn"
-                                onClick={() => openLoginModal('portal')}
+                                onClick={openLoginModal}
                             >
                                 <LogIn size={16} aria-hidden="true" />
-                                <span>Masuk</span>
+                                <span>Admin</span>
                             </button>
                         )}
 
@@ -316,18 +284,18 @@ const LandingPage = () => {
                                 className="gs-drawer-link"
                                 onClick={() => setMobileMenuOpen(false)}
                             >
-                                Tentang &amp; Akses Pengurus
+                                Tentang Portal
                             </a>
-                            <div className="gs-drawer-divider" />
-                            {activeSession ? (
+                            {activeSession && (
                                 <>
+                                    <div className="gs-drawer-divider" />
                                     <Link
                                         to={dashboardRoute}
                                         className="gs-drawer-action is-primary"
                                         onClick={() => setMobileMenuOpen(false)}
                                     >
                                         <LayoutDashboard size={18} aria-hidden="true" />
-                                        <span>{dashboardLabel}</span>
+                                        <span>Buka Dashboard</span>
                                     </Link>
                                     <button
                                         type="button"
@@ -338,25 +306,6 @@ const LandingPage = () => {
                                         <span>Keluar dari Sesi</span>
                                     </button>
                                 </>
-                            ) : (
-                                <div className="gs-drawer-login-group">
-                                    <button
-                                        type="button"
-                                        className="gs-drawer-action is-primary"
-                                        onClick={() => openLoginModal('portal')}
-                                    >
-                                        <ShieldCheck size={18} aria-hidden="true" />
-                                        <span>Login Admin Utama (Pak Ardy)</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="gs-drawer-action"
-                                        onClick={() => openLoginModal('angsuran')}
-                                    >
-                                        <KeyRound size={18} aria-hidden="true" />
-                                        <span>Login Angsuran (Ibu Devi)</span>
-                                    </button>
-                                </div>
                             )}
                         </div>
                     </div>
@@ -387,25 +336,13 @@ const LandingPage = () => {
                                     <ArrowUpRight size={18} aria-hidden="true" />
                                 </a>
 
-                                {activeSession ? (
-                                    <Link to={dashboardRoute} className="gs-btn gs-btn-secondary">
-                                        <LayoutDashboard size={18} aria-hidden="true" />
-                                        <span>{dashboardLabel}</span>
-                                    </Link>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        className="gs-btn gs-btn-secondary"
-                                        onClick={() => openLoginModal('portal')}
-                                    >
-                                        <LogIn size={18} aria-hidden="true" />
-                                        <span>Masuk Pengurus</span>
-                                    </button>
-                                )}
+                                <a href="#tentang" className="gs-btn gs-btn-secondary">
+                                    <span>Tentang Portal</span>
+                                </a>
                             </div>
                         </div>
 
-                        <aside className="gs-quick-panel" aria-label="Pintasan layanan warga dan fakta perumahan">
+                        <aside className="gs-quick-panel" aria-label="Pintasan layanan warga">
                             <div className="gs-quick-panel-head">
                                 <span className="gs-panel-label">Akses Cepat Warga</span>
                                 <span className="gs-panel-meta">38+ Kepala Keluarga</span>
@@ -437,35 +374,25 @@ const LandingPage = () => {
                                     </span>
                                     <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
                                 </Link>
-                            </div>
 
-                            <div className="gs-quick-pengurus">
-                                <div className="gs-quick-pengurus-text">
-                                    <strong>Pengurus Perumahan?</strong>
-                                    <span>Login khusus Pak Ardy dan Ibu Devi tersedia di satu pintu.</span>
-                                </div>
-                                <div className="gs-quick-pengurus-btns">
-                                    <button
-                                        type="button"
-                                        className="gs-chip-btn"
-                                        onClick={handlePortalAdminClick}
-                                    >
-                                        Admin (Pak Ardy)
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="gs-chip-btn is-gold"
-                                        onClick={handleAngsuranAdminClick}
-                                    >
-                                        Angsuran (Ibu Devi)
-                                    </button>
-                                </div>
+                                <Link to="/musholla" className="gs-quick-item">
+                                    <span className="gs-quick-icon">
+                                        <HeartHandshake size={20} aria-hidden="true" />
+                                    </span>
+                                    <span className="gs-quick-body">
+                                        <span className="gs-quick-title">Laporan Kas Musholla</span>
+                                        <span className="gs-quick-desc">
+                                            Catatan donasi dan agenda kegiatan ibadah
+                                        </span>
+                                    </span>
+                                    <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
+                                </Link>
                             </div>
                         </aside>
                     </div>
                 </section>
 
-                {/* Section 2: Layanan Warga (Asymmetric Flagship + 3 Supporting Columns) */}
+                {/* Section 2: Layanan Warga */}
                 <section id="layanan" className="gs-services">
                     <div className="gs-container">
                         <div className="gs-section-head">
@@ -474,7 +401,7 @@ const LandingPage = () => {
                                 Empat layanan utama Griya Sakinah.
                             </h2>
                             <p className="gs-section-subtitle">
-                                Warga dapat memantau informasi secara mandiri, sedangkan pengelolaan data dilakukan oleh pengurus masing-masing bidang.
+                                Pilih layanan yang dibutuhkan untuk memeriksa tagihan, laporan keuangan, atau kegiatan komunitas warga.
                             </p>
                         </div>
 
@@ -501,14 +428,6 @@ const LandingPage = () => {
                                     <span>Cek Angsuran Warga</span>
                                     <ArrowUpRight size={18} aria-hidden="true" />
                                 </Link>
-                                <button
-                                    type="button"
-                                    className="gs-btn gs-btn-outline"
-                                    onClick={handleAngsuranAdminClick}
-                                >
-                                    <KeyRound size={17} aria-hidden="true" />
-                                    <span>Kelola Angsuran (Ibu Devi)</span>
-                                </button>
                             </div>
                         </article>
 
@@ -549,7 +468,7 @@ const LandingPage = () => {
                     </div>
                 </section>
 
-                {/* Section 3: Tentang & Tata Kelola Pengurus */}
+                {/* Section 3: Tentang Portal */}
                 <section id="tentang" className="gs-about">
                     <div className="gs-container gs-about-grid">
                         <div className="gs-about-copy">
@@ -561,59 +480,33 @@ const LandingPage = () => {
                                 Portal ini menyatukan pencatatan angsuran rumah, iuran internet warga, kas musholla, dan agenda komunitas dalam satu alamat web yang ringan diakses dari ponsel maupun komputer.
                             </p>
                             <p className="gs-about-paragraph">
-                                Warga dapat langsung memeriksa tagihan dan laporan publik tanpa harus login, sementara pembaruan data dibatasi hanya untuk akun pengurus resmi.
+                                Warga dapat langsung memeriksa tagihan dan laporan publik tanpa harus login, sementara pembaruan data dibatasi hanya untuk admin pengelola.
                             </p>
                         </div>
 
                         <div className="gs-pengurus-card">
                             <div className="gs-pengurus-card-head">
-                                <h3>Akses Pengurus</h3>
-                                <p>Pilih jalur masuk sesuai tugas pengelolaan Anda.</p>
+                                <h3>Kemudahan Akses Warga</h3>
+                                <p>Semua informasi utama perumahan dalam satu portal resmi.</p>
                             </div>
 
                             <div className="gs-pengurus-rows">
                                 <div className="gs-pengurus-row">
                                     <div className="gs-pengurus-info">
-                                        <span className="gs-pengurus-role">Admin Portal Utama</span>
-                                        <strong>Pak Ardy (Super Admin)</strong>
-                                        <p>Mengelola seluruh modul, akun pengurus, dan data warga.</p>
+                                        <span className="gs-pengurus-role">Akses Publik 24 Jam</span>
+                                        <strong>Cek Tagihan Tanpa Login</strong>
+                                        <p>Masukkan nomor blok atau nama pada halaman layanan untuk melihat riwayat pembayaran.</p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="gs-btn gs-btn-primary gs-btn-compact"
-                                        onClick={handlePortalAdminClick}
-                                    >
-                                        <ShieldCheck size={17} aria-hidden="true" />
-                                        <span>
-                                            {activeSession &&
-                                            ['super_admin', 'superadmin'].includes(activeSession.role)
-                                                ? 'Buka Dashboard'
-                                                : 'Login Ardy'}
-                                        </span>
-                                    </button>
+                                    <ShieldCheck size={22} className="gs-about-icon" aria-hidden="true" />
                                 </div>
 
                                 <div className="gs-pengurus-row">
                                     <div className="gs-pengurus-info">
-                                        <span className="gs-pengurus-role">Pengurus Angsuran</span>
-                                        <strong>Ibu Devi (Angsuran)</strong>
-                                        <p>Masuk cepat dengan 6 digit PIN langsung ke dashboard angsuran.</p>
+                                        <span className="gs-pengurus-role">Transparansi Lingkungan</span>
+                                        <strong>Informasi Terbuka Antarblok</strong>
+                                        <p>Laporan kas musholla, arisan, dan kegiatan warga Blok A serta Blok B selalu diperbarui.</p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="gs-btn gs-btn-outline gs-btn-compact"
-                                        onClick={handleAngsuranAdminClick}
-                                    >
-                                        <KeyRound size={17} aria-hidden="true" />
-                                        <span>
-                                            {activeSession &&
-                                            ['admin_angsuran', 'developer', 'admin'].includes(
-                                                activeSession.role
-                                            )
-                                                ? 'Buka Angsuran'
-                                                : 'Login PIN'}
-                                        </span>
-                                    </button>
+                                    <Users size={22} className="gs-about-icon" aria-hidden="true" />
                                 </div>
                             </div>
                         </div>
@@ -637,13 +530,6 @@ const LandingPage = () => {
                             <Link to="/internet">Internet</Link>
                             <Link to="/musholla">Musholla</Link>
                             <Link to="/komunitas">Komunitas</Link>
-                            <button
-                                type="button"
-                                className="gs-footer-login-link"
-                                onClick={() => openLoginModal('portal')}
-                            >
-                                Masuk Pengurus
-                            </button>
                         </nav>
                     </div>
 
@@ -655,7 +541,7 @@ const LandingPage = () => {
 
             <PengurusLoginModal
                 isOpen={loginModalOpen}
-                initialTab={loginInitialTab}
+                initialTab="portal"
                 onClose={() => setLoginModalOpen(false)}
             />
         </div>

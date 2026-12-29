@@ -43,10 +43,10 @@ const getRedirectByRole = (role) => {
 };
 
 /**
- * Shared Pengurus Login Panel used both inside LandingPage modal and /admin page.
+ * Shared Admin Login Panel used both inside LandingPage modal and /admin page.
  * Supports:
- * 1. Admin Portal (Pak Ardy & admin akun portal_users) via username/password
- * 2. Pengurus Angsuran (Ibu Devi) via 6-digit PIN (server-side verify_pin RPC)
+ * 1. Admin Portal (portal_users) via username/password
+ * 2. Angsuran PIN via 6-digit PIN (server-side verify_pin RPC)
  */
 export const PengurusLoginForm = ({
     initialTab = 'portal',
@@ -58,12 +58,12 @@ export const PengurusLoginForm = ({
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState(initialTab); // 'portal' | 'angsuran'
 
-    // Portal credentials state (Pak Ardy / Admin)
+    // Portal credentials state
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
-    // Angsuran PIN state (Ibu Devi)
+    // Angsuran PIN state
     const [pin, setPin] = useState('');
 
     // Shared UI feedback state
@@ -254,9 +254,9 @@ export const PengurusLoginForm = ({
         <div className="pengurus-login-panel">
             <div className="pengurus-login-head">
                 <div>
-                    <span className="pengurus-login-kicker">Akses Pengurus Griya Sakinah</span>
+                    <span className="pengurus-login-kicker">Portal Griya Sakinah</span>
                     <h2 id="pengurus-login-title" className="pengurus-login-title">
-                        Masuk ke Dashboard
+                        Login Admin
                     </h2>
                 </div>
                 {isModal && onClose && (
@@ -271,7 +271,7 @@ export const PengurusLoginForm = ({
                 )}
             </div>
 
-            <div className="pengurus-role-tabs" role="tablist" aria-label="Pilih jalur login pengurus">
+            <div className="pengurus-role-tabs" role="tablist" aria-label="Pilih metode login admin">
                 <button
                     type="button"
                     role="tab"
@@ -282,7 +282,7 @@ export const PengurusLoginForm = ({
                     onClick={() => setActiveTab('portal')}
                 >
                     <ShieldCheck size={18} aria-hidden="true" />
-                    <span>Admin Portal (Pak Ardy)</span>
+                    <span>Admin Portal</span>
                 </button>
                 <button
                     type="button"
@@ -294,7 +294,7 @@ export const PengurusLoginForm = ({
                     onClick={() => setActiveTab('angsuran')}
                 >
                     <KeyRound size={18} aria-hidden="true" />
-                    <span>Angsuran (Ibu Devi)</span>
+                    <span>PIN Angsuran</span>
                 </button>
             </div>
 
@@ -314,7 +314,7 @@ export const PengurusLoginForm = ({
                     className="pengurus-form"
                 >
                     <p className="pengurus-helper-text">
-                        Masuk dengan akun pengurus portal. Akun Super Admin menuju dashboard utama, akun Admin Angsuran langsung menuju dashboard angsuran.
+                        Masuk menggunakan akun admin portal untuk mengelola modul dan data warga.
                     </p>
 
                     <div className="pengurus-field">
@@ -325,7 +325,7 @@ export const PengurusLoginForm = ({
                             type="text"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
-                            placeholder="Contoh: Ardy"
+                            placeholder="Masukkan username"
                             autoComplete="username"
                             disabled={isLoading}
                         />
@@ -381,7 +381,7 @@ export const PengurusLoginForm = ({
                     className="pengurus-pin-panel"
                 >
                     <p className="pengurus-helper-text">
-                        Masukkan 6 digit PIN pengurus angsuran untuk langsung membuka dashboard angsuran.
+                        Masukkan 6 digit PIN untuk langsung membuka dashboard angsuran.
                     </p>
 
                     <div className="pengurus-field">
