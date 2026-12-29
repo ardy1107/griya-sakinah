@@ -106,11 +106,11 @@ const LandingPage = () => {
             category: 'Koneksi Warga',
             title: 'Internet Sakinah',
             description:
-                'Pantau tagihan internet bulanan Blok A dan Blok B, informasi paket aktif, serta riwayat pembayaran warga.',
+                'Status pembayaran internet bulanan Blok A dan Blok B, laporan kas, serta unduh kwitansi warga dengan kode akses blok.',
             icon: Wifi,
             link: '/internet',
             cta: 'Buka Internet Warga',
-            items: ['Cek Tagihan', 'Info Paket', 'Riwayat']
+            items: ['Kode Akses Blok', 'Laporan Kas', 'Kwitansi']
         },
         {
             index: '02',
@@ -130,11 +130,11 @@ const LandingPage = () => {
             category: 'Kebersamaan',
             title: 'Komunitas Sakinah',
             description:
-                'Jadwal takjil Ramadhan, pengumuman warga, arisan, dan program kebersamaan perumahan.',
+                'Jadwal takjil Ramadhan, pengumuman warga, kerja bakti, dan kegiatan kebersamaan perumahan.',
             icon: Users,
             link: '/komunitas',
             cta: 'Masuk Hub Komunitas',
-            items: ['Takjil', 'Pengumuman', 'Kerja Bakti', 'Arisan']
+            items: ['Takjil Ramadhan', 'Pengumuman', 'Kerja Bakti']
         }
     ];
 
@@ -356,7 +356,7 @@ const LandingPage = () => {
                                     <span className="gs-quick-body">
                                         <span className="gs-quick-title">Cek Tagihan Internet</span>
                                         <span className="gs-quick-desc">
-                                            Status pembayaran Blok A dan Blok B
+                                            Blok A dan Blok B (kode akses blok)
                                         </span>
                                     </span>
                                     <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
@@ -414,7 +414,7 @@ const LandingPage = () => {
                                 Empat layanan utama Griya Sakinah.
                             </h2>
                             <p className="gs-section-subtitle">
-                                Pilih layanan yang dibutuhkan untuk memeriksa tagihan, laporan keuangan, atau kegiatan komunitas warga.
+                                Pilih layanan yang dibutuhkan untuk memantau iuran internet blok, kas musholla, donasi santri, atau agenda komunitas warga.
                             </p>
                         </div>
 
@@ -503,16 +503,16 @@ const LandingPage = () => {
 
                         <div className="gs-pengurus-card">
                             <div className="gs-pengurus-card-head">
-                                <h3>Kemudahan Akses Warga</h3>
-                                <p>Semua informasi utama perumahan dalam satu portal resmi.</p>
+                                <h3>Privasi &amp; Transparansi Warga</h3>
+                                <p>Pembagian akses yang jelas antara data pribadi dan fasilitas bersama.</p>
                             </div>
 
                             <div className="gs-pengurus-rows">
                                 <div className="gs-pengurus-row">
                                     <div className="gs-pengurus-info">
-                                        <span className="gs-pengurus-role">Akses Publik 24 Jam</span>
-                                        <strong>Cek Tagihan Tanpa Login</strong>
-                                        <p>Masukkan nomor blok atau nama pada halaman layanan untuk melihat riwayat pembayaran.</p>
+                                        <span className="gs-pengurus-role">Perlindungan Data</span>
+                                        <strong>Akses Sesuai Peran</strong>
+                                        <p>Internet Blok A dan Blok B menggunakan kode akses blok, sedangkan data angsuran rumah dikelola khusus oleh pengurus melalui Login Admin.</p>
                                     </div>
                                     <ShieldCheck size={22} className="gs-about-icon" aria-hidden="true" />
                                 </div>
@@ -520,8 +520,8 @@ const LandingPage = () => {
                                 <div className="gs-pengurus-row">
                                     <div className="gs-pengurus-info">
                                         <span className="gs-pengurus-role">Transparansi Lingkungan</span>
-                                        <strong>Informasi Terbuka Antarblok</strong>
-                                        <p>Laporan kas musholla, arisan, dan kegiatan warga Blok A serta Blok B selalu diperbarui.</p>
+                                        <strong>Laporan Kas &amp; Ibadah Terbuka</strong>
+                                        <p>Laporan kas musholla, donasi santri 2027, serta jadwal takjil warga dapat dipantau kapan saja dari ponsel maupun komputer.</p>
                                     </div>
                                     <Users size={22} className="gs-about-icon" aria-hidden="true" />
                                 </div>
