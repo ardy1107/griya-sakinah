@@ -7,6 +7,7 @@ import DonationsPage from './pages/admin/DonationsPage';
 import ExpensesPage from './pages/admin/ExpensesPage';
 import GalleryPage from './pages/admin/GalleryPage';
 import ReportsPage from './pages/admin/ReportsPage';
+import Input2027BarangPage from './pages/admin/Input2027BarangPage';
 import './musholla.css';
 
 function MushollaApp() {
@@ -19,6 +20,7 @@ function MushollaApp() {
             {/* Admin Routes */}
             <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
+                <Route path="input-2027" element={<Input2027BarangPage />} />
                 <Route path="donasi" element={<DonationsPage />} />
                 <Route path="pengeluaran" element={<ExpensesPage />} />
                 <Route path="galeri" element={<GalleryPage />} />

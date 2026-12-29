@@ -32,6 +32,7 @@ export function useTheme() {
 
 const NAV_ITEMS = [
     { path: '/musholla/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { path: '/musholla/admin/input-2027', icon: Settings, label: 'Input 2027+ & Pengaturan' },
     { path: '/musholla/admin/donasi', icon: Heart, label: 'Donasi' },
     { path: '/musholla/admin/pengeluaran', icon: Banknote, label: 'Pengeluaran' },
     { path: '/musholla/admin/galeri', icon: ImageIcon, label: 'Galeri Progres' },

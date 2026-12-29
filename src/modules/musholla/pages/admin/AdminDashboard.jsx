@@ -15,7 +15,7 @@ import { Link } from 'react-router-dom';
 import { LoadingSpinner } from '../../components/ui';
 import { PremiumButton } from '../../components/PremiumComponents';
 import { formatRupiah, formatDate } from '../../lib/utils';
-import { getDashboardStats, getDonations, getConstructionCosts } from '../../lib/supabase';
+import { loadUnifiedMushollaData } from '../../lib/mushollaDataService';
 import InteractiveCharts from '../../components/InteractiveCharts';
 
 export default function AdminDashboard() {
@@ -52,58 +52,51 @@ export default function AdminDashboard() {
         loadData();
     }, []);
 
-    // Process monthly data for charts
-    function processMonthlyData(donations, expenses) {
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
-        const currentYear = new Date().getFullYear();
-
-        // Initialize monthly totals
-        const monthlyTotals = months.map((bulan, idx) => ({
-            bulan,
-            month: idx + 1,
-            donasi: 0,
-            pengeluaran: 0
-        }));
-
-        // Aggregate donations by month
-        donations.forEach(d => {
-            const date = new Date(d.tanggal_bayar);
-            if (date.getFullYear() === currentYear) {
-                const monthIdx = date.getMonth();
-                monthlyTotals[monthIdx].donasi += d.nominal || 0;
-            }
-        });
-
-        // Aggregate expenses by month
-        expenses.forEach(e => {
-            const date = new Date(e.tanggal);
-            if (date.getFullYear() === currentYear) {
-                const monthIdx = date.getMonth();
-                monthlyTotals[monthIdx].pengeluaran += e.nominal || 0;
-            }
-        });
-
-        return monthlyTotals;
-    }
-
     async function loadData() {
         try {
-            const [statsData, donationsData, expensesData] = await Promise.all([
-                getDashboardStats(),
-                getDonations(),
-                getConstructionCosts()
-            ]);
+            const unified = await loadUnifiedMushollaData();
+            setStats({
+                totalTerkumpul: unified.kpisAllTime.totalPemasukan,
+                totalTerpakai: unified.kpisAllTime.totalPengeluaran,
+                saldo: unified.kpisAllTime.saldoKas,
+                totalDonatur: unified.kpisAllTime.activeDonorsCount,
+            });
 
-            setStats(statsData);
-            setRecentDonations((donationsData.data || []).slice(0, 5));
-            setRecentExpenses((expensesData.data || []).slice(0, 5));
+            // Collect recent inflow & outflow entries from Pembukuan 2025-2027+
+            const allEntries = [2027, 2026, 2025, 2024]
+                .flatMap((yr) => unified.pembukuanByYear[yr]?.entries || []);
 
-            // Process monthly data for charts
-            const chartData = processMonthlyData(
-                donationsData.data || [],
-                expensesData.data || []
-            );
-            setMonthlyChartData(chartData);
+            const inflows = allEntries
+                .filter((e) => e.masuk > 0)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''))
+                .slice(0, 5)
+                .map((e) => ({
+                    id: e.id,
+                    nominal: e.masuk,
+                    tanggal_bayar: e.tanggal,
+                    mush_donors: { nama: e.keterangan },
+                }));
+
+            const outflows = allEntries
+                .filter((e) => e.keluar > 0)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''))
+                .slice(0, 5)
+                .map((e) => ({
+                    id: e.id,
+                    nominal: e.keluar,
+                    tanggal: e.tanggal,
+                    keterangan: e.keterangan,
+                }));
+
+            setRecentDonations(inflows);
+            setRecentExpenses(outflows);
+
+            const yearlyChartData = unified.yearlySummaries.map((y) => ({
+                bulan: y.year === 2027 ? '2027+' : String(y.year),
+                donasi: y.pemasukan,
+                pengeluaran: y.pengeluaran,
+            }));
+            setMonthlyChartData(yearlyChartData);
         } catch (error) {
             console.error('Error loading dashboard:', error);
         } finally {
@@ -292,6 +285,36 @@ export default function AdminDashboard() {
                         <div style={{ flex: 1 }}>
                             <p style={{ fontWeight: 700, color: colors.text, fontSize: '15px' }}>Input Donasi</p>
                             <p style={{ fontSize: '13px', color: colors.textMuted }}>Catat donasi baru</p>
+                        </div>
+                        <ArrowRight size={20} style={{ color: colors.textMuted }} />
+                    </div>
+                </Link>
+
+                <Link to="/musholla/admin/input-2027" style={{ textDecoration: 'none' }}>
+                    <div
+                        className="flex items-center gap-md"
+                        style={{
+                            ...cardStyle,
+                            border: `1px solid ${colors.blueText}30`,
+                            cursor: 'pointer',
+                            transition: 'all 0.3s'
+                        }}
+                    >
+                        <div style={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 14,
+                            background: 'linear-gradient(135deg, #2563EB, #60A5FA)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: '0 4px 16px rgba(59, 130, 246, 0.3)'
+                        }}>
+                            <Plus size={22} color="white" />
+                        </div>
+                        <div style={{ flex: 1 }}>
+                            <p style={{ fontWeight: 700, color: colors.text, fontSize: '15px' }}>Input 2027+ &amp; Barang</p>
+                            <p style={{ fontSize: '13px', color: colors.textMuted }}>Sumbangan &amp; setting kuitansi</p>
                         </div>
                         <ArrowRight size={20} style={{ color: colors.textMuted }} />
                     </div>
