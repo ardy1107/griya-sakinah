@@ -1,0 +1,625 @@
+/* Donasi Santri Admin Panel (Pak Ardy) — Emerald & Slate Theme */
+
+.dsa-root {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    color: #f8fafc;
+}
+
+/* Setup Alert Banner */
+.dsa-setup-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 0.875rem;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fef3c7;
+}
+
+.dsa-setup-text strong {
+    display: block;
+    font-size: 0.95rem;
+    margin-bottom: 0.25rem;
+    color: #fcd34d;
+}
+
+.dsa-setup-text p {
+    margin: 0;
+    font-size: 0.83rem;
+    color: #fde68a;
+    line-height: 1.45;
+}
+
+/* Top Toolbar */
+.dsa-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.125rem 1.25rem;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 1rem;
+}
+
+.dsa-title-group h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.dsa-title-group p {
+    margin: 0.25rem 0 0;
+    font-size: 0.82rem;
+    color: #94a3b8;
+}
+
+.dsa-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.dsa-year-select {
+    padding: 0.55rem 0.85rem;
+    background: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 0.625rem;
+    color: #f8fafc;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dsa-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.55rem 0.95rem;
+    min-height: 40px;
+    border-radius: 0.625rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.dsa-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.dsa-btn-emerald {
+    background: #059669;
+    color: #ffffff;
+}
+
+.dsa-btn-emerald:hover:not(:disabled) {
+    background: #047857;
+}
+
+.dsa-btn-slate {
+    background: #334155;
+    border-color: #475569;
+    color: #e2e8f0;
+}
+
+.dsa-btn-slate:hover:not(:disabled) {
+    background: #475569;
+    color: #ffffff;
+}
+
+.dsa-btn-amber {
+    background: #d97706;
+    color: #ffffff;
+}
+
+.dsa-btn-amber:hover:not(:disabled) {
+    background: #b45309;
+}
+
+.dsa-btn-danger {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+}
+
+.dsa-btn-danger:hover:not(:disabled) {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+/* Toast Feedback */
+.dsa-toast {
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.dsa-toast.success {
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+}
+
+.dsa-toast.error {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+}
+
+/* Sub-navigation Tabs */
+.dsa-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.dsa-subtab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    min-height: 44px;
+    border-radius: 0.75rem;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.dsa-subtab:hover {
+    color: #f8fafc;
+    border-color: #475569;
+}
+
+.dsa-subtab.active {
+    background: #065f46;
+    border-color: #10b981;
+    color: #ffffff;
+}
+
+.dsa-badge-count {
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.6);
+    color: #e2e8f0;
+}
+
+.dsa-badge-count.warn {
+    background: #b45309;
+    color: #fef3c7;
+}
+
+/* KPI Grid */
+.dsa-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.875rem;
+}
+
+.dsa-kpi-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 0.9rem;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.dsa-kpi-card.is-warn {
+    border-color: rgba(245, 158, 11, 0.55);
+}
+
+.dsa-kpi-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+}
+
+.dsa-kpi-val {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.dsa-kpi-val.emerald {
+    color: #34d399;
+}
+
+.dsa-kpi-val.rose {
+    color: #fb7185;
+}
+
+.dsa-kpi-val.amber {
+    color: #fbbf24;
+}
+
+.dsa-kpi-val.sky {
+    color: #38bdf8;
+}
+
+.dsa-kpi-sub {
+    font-size: 0.76rem;
+    color: #94a3b8;
+}
+
+/* Panels / Sections */
+.dsa-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.dsa-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 1rem;
+    padding: 1.125rem 1.25rem;
+}
+
+.dsa-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.dsa-panel-head h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Filter Bar */
+.dsa-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.dsa-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.dsa-field label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.dsa-input,
+.dsa-select {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    min-height: 40px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 0.55rem;
+    color: #f8fafc;
+    font-size: 0.875rem;
+}
+
+.dsa-input:focus,
+.dsa-select:focus {
+    outline: none;
+    border-color: #10b981;
+}
+
+.dsa-filter-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid #334155;
+    font-size: 0.84rem;
+    color: #cbd5e1;
+}
+
+.dsa-filter-summary strong {
+    color: #ffffff;
+}
+
+/* Key-Value List (Audit & Insights) */
+.dsa-kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.dsa-kv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.6rem;
+    background: #0f172a;
+    border: 1px solid #263244;
+    font-size: 0.84rem;
+}
+
+.dsa-kv-row span {
+    color: #94a3b8;
+}
+
+.dsa-kv-row strong {
+    color: #f8fafc;
+    text-align: right;
+}
+
+/* Tables */
+.dsa-table-wrap {
+    overflow-x: auto;
+    border-radius: 0.75rem;
+    border: 1px solid #334155;
+}
+
+.dsa-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.dsa-table th {
+    padding: 0.75rem 0.85rem;
+    background: #0f172a;
+    color: #94a3b8;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    border-bottom: 1px solid #334155;
+    white-space: nowrap;
+}
+
+.dsa-table td {
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid #263244;
+    color: #e2e8f0;
+    vertical-align: middle;
+}
+
+.dsa-table tr:last-child td {
+    border-bottom: none;
+}
+
+.dsa-table tr.is-total td {
+    background: #0f172a;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.dsa-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Status Pills */
+.dsa-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dsa-pill.ok {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+}
+
+.dsa-pill.warn {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+}
+
+.dsa-pill.income {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+}
+
+.dsa-pill.expense {
+    background: rgba(244, 63, 94, 0.16);
+    color: #fb7185;
+}
+
+.dsa-pill.transfer {
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+}
+
+.dsa-pill.cash {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+}
+
+/* Toggle Switch for Daily Transport */
+.dsa-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.8rem;
+    min-height: 36px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #94a3b8;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.dsa-toggle-btn.is-hadir {
+    background: #065f46;
+    border-color: #10b981;
+    color: #ecfdf5;
+}
+
+/* Mobile Card List (hidden on desktop) */
+.dsa-mobile-cards {
+    display: none;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.dsa-mobile-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 0.85rem;
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.dsa-mobile-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.dsa-mobile-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid #1e293b;
+}
+
+/* Modal Form */
+.dsa-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 120;
+    padding: 1rem;
+}
+
+.dsa-modal {
+    width: 100%;
+    max-width: 560px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 1rem;
+}
+
+.dsa-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #334155;
+}
+
+.dsa-modal-head h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: #ffffff;
+}
+
+.dsa-modal-body {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.dsa-form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.dsa-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding-top: 0.5rem;
+}
+
+.dsa-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 3rem 1rem;
+    color: #94a3b8;
+}
+
+@media (max-width: 1024px) {
+    .dsa-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dsa-filter-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .dsa-two-col {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .dsa-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dsa-filter-grid {
+        grid-template-columns: 1fr;
+    }
+    .dsa-form-row {
+        grid-template-columns: 1fr;
+    }
+    .dsa-desktop-only {
+        display: none;
+    }
+    .dsa-mobile-cards {
+        display: flex;
+    }
+}

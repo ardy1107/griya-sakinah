@@ -20,7 +20,7 @@ export const ROLES = {
 export const ROLE_PERMISSIONS = {
     [ROLES.SUPER_ADMIN]: {
         label: 'Super Admin',
-        modules: ['angsuran', 'internet', 'musholla', 'komunitas', 'arisan', 'takjil', 'peduli', 'direktori', 'settings', 'users'],
+        modules: ['angsuran', 'internet', 'musholla', 'donasi_santri', 'komunitas', 'arisan', 'takjil', 'peduli', 'direktori', 'settings', 'users'],
         canCreateUsers: true,
         canCreateAdmins: true
     },
@@ -38,7 +38,7 @@ export const ROLE_PERMISSIONS = {
     },
     [ROLES.ADMIN_MUSHOLLA]: {
         label: 'Admin Musholla',
-        modules: ['musholla'],
+        modules: ['musholla', 'donasi_santri'],
         canCreateUsers: false,
         canCreateAdmins: false
     },

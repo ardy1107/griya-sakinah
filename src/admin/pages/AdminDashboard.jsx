@@ -4,9 +4,11 @@ import { useAdminAuth, ROLES, ROLE_PERMISSIONS } from '../contexts/AdminAuthCont
 import {
     Home, Wifi, Heart, Users, Settings, LogOut, Shield,
     TrendingUp, ChevronRight, Plus, Edit2, Trash2, X, Check,
-    Moon, Sun, UserPlus, LayoutDashboard, Gift, Sparkles
+    Moon, Sun, UserPlus, LayoutDashboard, Gift, Sparkles,
+    BookOpen, Menu
 } from 'lucide-react';
 import CommunityAdmin from './CommunityAdmin';
+import DonasiSantriAdmin from './DonasiSantriAdmin';
 import KelolaWarga from '../../pages/SuperadminPortal/KelolaWarga';
 import './AdminDashboard.css';
 
@@ -18,6 +20,7 @@ const AdminDashboard = () => {
     const navigate = useNavigate();
 
     const [activeTab, setActiveTab] = useState('overview');
+    const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
     const [showUserModal, setShowUserModal] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
     const [theme, setTheme] = useState('dark');
@@ -210,8 +213,15 @@ const AdminDashboard = () => {
 
     return (
         <div className="admin-dashboard">
+            {mobileSidebarOpen && (
+                <div
+                    className="admin-sidebar-backdrop"
+                    onClick={() => setMobileSidebarOpen(false)}
+                />
+            )}
+
             {/* Sidebar */}
-            <aside className="unified-sidebar">
+            <aside className={`unified-sidebar admin-sidebar ${mobileSidebarOpen ? 'is-open' : ''}`}>
                 <div className="sidebar-header">
                     <div className="admin-brand">
                         <div className="brand-icon">
@@ -227,16 +237,26 @@ const AdminDashboard = () => {
                 <nav className="sidebar-nav">
                     <button
                         className={`nav-item ${activeTab === 'overview' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('overview')}
+                        onClick={() => { setActiveTab('overview'); setMobileSidebarOpen(false); }}
                     >
                         <LayoutDashboard size={20} />
                         <span>Overview</span>
                     </button>
 
+                    {hasModuleAccess('donasi_santri') && (
+                        <button
+                            className={`nav-item ${activeTab === 'donasi-santri' ? 'active' : ''}`}
+                            onClick={() => { setActiveTab('donasi-santri'); setMobileSidebarOpen(false); }}
+                        >
+                            <BookOpen size={20} />
+                            <span>Donasi Santri</span>
+                        </button>
+                    )}
+
                     {canCreateUsers() && (
                         <button
                             className={`nav-item ${activeTab === 'users' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('users')}
+                            onClick={() => { setActiveTab('users'); setMobileSidebarOpen(false); }}
                         >
                             <Users size={20} />
                             <span>Management User</span>
@@ -246,7 +266,7 @@ const AdminDashboard = () => {
                     {hasModuleAccess('komunitas') && (
                         <button
                             className={`nav-item ${activeTab === 'komunitas' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('komunitas')}
+                            onClick={() => { setActiveTab('komunitas'); setMobileSidebarOpen(false); }}
                         >
                             <Gift size={20} />
                             <span>Komunitas</span>
@@ -257,14 +277,14 @@ const AdminDashboard = () => {
                         <>
                             <button
                                 className={`nav-item ${activeTab === 'warga' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('warga')}
+                                onClick={() => { setActiveTab('warga'); setMobileSidebarOpen(false); }}
                             >
                                 <Users size={20} />
                                 <span>Manajemen Warga</span>
                             </button>
                             <button
                                 className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('settings')}
+                                onClick={() => { setActiveTab('settings'); setMobileSidebarOpen(false); }}
                             >
                                 <Settings size={20} />
                                 <span>Pengaturan</span>
@@ -292,15 +312,26 @@ const AdminDashboard = () => {
             {/* Main Content */}
             <main className="admin-main">
                 <header className="admin-header">
-                    <div>
-                        <h1>
-                            {activeTab === 'overview' && 'Dashboard Overview'}
-                            {activeTab === 'users' && 'Management User Admin'}
-                            {activeTab === 'komunitas' && 'Kelola Komunitas'}
-                            {activeTab === 'warga' && 'Manajemen Warga (KK)'}
-                            {activeTab === 'settings' && 'Pengaturan'}
-                        </h1>
-                        <p>Selamat datang kembali, {admin?.name}</p>
+                    <div className="admin-header-title-row">
+                        <button
+                            type="button"
+                            className="mobile-menu-trigger"
+                            onClick={() => setMobileSidebarOpen((v) => !v)}
+                            aria-label="Buka menu navigasi admin"
+                        >
+                            <Menu size={20} />
+                        </button>
+                        <div>
+                            <h1>
+                                {activeTab === 'overview' && 'Dashboard Overview'}
+                                {activeTab === 'donasi-santri' && 'Kelola Donasi Santri As-Sakinah'}
+                                {activeTab === 'users' && 'Management User Admin'}
+                                {activeTab === 'komunitas' && 'Kelola Komunitas'}
+                                {activeTab === 'warga' && 'Manajemen Warga (KK)'}
+                                {activeTab === 'settings' && 'Pengaturan'}
+                            </h1>
+                            <p>Selamat datang kembali, {admin?.name}</p>
+                        </div>
                     </div>
                     <div className="header-actions">
                         <button className="theme-toggle" onClick={toggleTheme}>
@@ -336,6 +367,27 @@ const AdminDashboard = () => {
 
                             <h2 className="section-title" style={{ marginTop: '1.5rem' }}>Modul Administrasi</h2>
                             <div className="module-cards">
+                                {hasModuleAccess('donasi_santri') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('donasi-santri')}
+                                        className="module-card emerald"
+                                        style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                                    >
+                                        <div className="module-icon">
+                                            <BookOpen size={28} />
+                                        </div>
+                                        <div className="module-info">
+                                            <h3>Donasi Santri As-Sakinah</h3>
+                                            <p>Kelola donasi, transport harian santri, audit &amp; sync Google Sheet</p>
+                                        </div>
+                                        <div className="module-stats">
+                                            <span className="stat-value">2027</span>
+                                            <span className="stat-label">Musholla</span>
+                                        </div>
+                                        <ChevronRight size={20} className="module-arrow" />
+                                    </button>
+                                )}
                                 {filteredModules.filter(m => m.id !== 'spiritual').map(module => (
                                     <Link
                                         key={module.id}
@@ -376,6 +428,11 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
                         </div>
+                    )}
+
+                    {/* Donasi Santri Tab */}
+                    {activeTab === 'donasi-santri' && hasModuleAccess('donasi_santri') && (
+                        <DonasiSantriAdmin adminName={admin?.name || 'Ardy'} />
                     )}
 
                     {/* Users Tab */}

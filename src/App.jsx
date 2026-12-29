@@ -12,6 +12,7 @@ import { lazy, Suspense } from 'react';
 const AngsuranApp = lazy(() => import('./modules/angsuran/App'));
 const InternetApp = lazy(() => import('./modules/internet/App'));
 const MushollaApp = lazy(() => import('./modules/musholla/App'));
+const DonasiSantriPublic = lazy(() => import('./pages/DonasiSantriPublic/DonasiSantriPublic'));
 const AdminApp = lazy(() => import('./admin/App'));
 const CommunityApp = lazy(() => import('./community/App'));
 const WargaPortal = lazy(() => import('./pages/WargaPortal/WargaPortal'));
@@ -93,6 +94,13 @@ function App() {
                         <Route path="/musholla/*" element={
                             <ModuleErrorBoundary moduleName="Musholla">
                                 <MushollaApp />
+                            </ModuleErrorBoundary>
+                        } />
+
+                        {/* Donasi Santri Musholla As-Sakinah (Public Mobile-First) */}
+                        <Route path="/donasi-santri" element={
+                            <ModuleErrorBoundary moduleName="Donasi Santri">
+                                <DonasiSantriPublic />
                             </ModuleErrorBoundary>
                         } />
 
