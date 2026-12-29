@@ -1,0 +1,446 @@
+/* ==========================================================================
+   Pengurus Login Modal & Form, Warm Residential Palette
+   ========================================================================== */
+
+.pengurus-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(17, 20, 18, 0.68);
+}
+
+.pengurus-modal-dialog {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background: var(--gs-surface, #ffffff);
+  color: var(--gs-ink, #181c1a);
+  border: 1px solid var(--gs-border, #e2dcd0);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(17, 20, 18, 0.24);
+}
+
+[data-theme="dark"] .pengurus-modal-dialog {
+  background: var(--gs-surface, #191e1b);
+  color: var(--gs-ink, #f4f1ea);
+  border-color: var(--gs-border, #2c3530);
+}
+
+.pengurus-login-panel {
+  padding: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .pengurus-login-panel {
+    padding: 2rem;
+  }
+}
+
+.pengurus-login-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.pengurus-login-kicker {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gs-emerald-text, #047857);
+  margin-bottom: 0.25rem;
+}
+
+[data-theme="dark"] .pengurus-login-kicker {
+  color: var(--gs-emerald-text, #6ee7b7);
+}
+
+.pengurus-login-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: inherit;
+}
+
+.pengurus-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--gs-border, #d8d1c4);
+  background: transparent;
+  color: var(--gs-ink, #181c1a);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+[data-theme="dark"] .pengurus-close-btn {
+  color: var(--gs-ink, #f4f1ea);
+  border-color: var(--gs-border, #35403a);
+}
+
+.pengurus-close-btn:hover {
+  background: var(--gs-surface-muted, #f2ede4);
+}
+
+[data-theme="dark"] .pengurus-close-btn:hover {
+  background: var(--gs-surface-muted, #222824);
+}
+
+/* Role Switcher Tabs */
+.pengurus-role-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.375rem;
+  background: var(--gs-surface-muted, #f2ede4);
+  border: 1px solid var(--gs-border, #e2dcd0);
+  border-radius: 12px;
+  margin-bottom: 1.25rem;
+}
+
+[data-theme="dark"] .pengurus-role-tabs {
+  background: var(--gs-bg, #111412);
+  border-color: var(--gs-border, #2c3530);
+}
+
+.pengurus-role-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gs-muted, #4a524d);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+[data-theme="dark"] .pengurus-role-tab {
+  color: var(--gs-muted, #b5bdb7);
+}
+
+.pengurus-role-tab:hover {
+  color: var(--gs-ink, #181c1a);
+}
+
+[data-theme="dark"] .pengurus-role-tab:hover {
+  color: var(--gs-ink, #f4f1ea);
+}
+
+.pengurus-role-tab.is-active {
+  background: var(--gs-surface, #ffffff);
+  color: var(--gs-emerald, #065f46);
+  border-color: var(--gs-border, #d6cfc2);
+  box-shadow: 0 2px 6px rgba(17, 20, 18, 0.08);
+}
+
+[data-theme="dark"] .pengurus-role-tab.is-active {
+  background: var(--gs-surface-muted, #222824);
+  color: #6ee7b7;
+  border-color: #3a463f;
+}
+
+@media (max-width: 420px) {
+  .pengurus-role-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pengurus-helper-text {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--gs-muted, #4a524d);
+  margin-bottom: 1rem;
+}
+
+[data-theme="dark"] .pengurus-helper-text {
+  color: var(--gs-muted, #b5bdb7);
+}
+
+.pengurus-error-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  margin-bottom: 1rem;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  border-radius: 10px;
+  color: #991b1b;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .pengurus-error-box {
+  background: rgba(127, 29, 29, 0.35);
+  border-color: #dc2626;
+  color: #fecaca;
+}
+
+.pengurus-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pengurus-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pengurus-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gs-ink, #181c1a);
+}
+
+[data-theme="dark"] .pengurus-field label {
+  color: var(--gs-ink, #f4f1ea);
+}
+
+.pengurus-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.625rem 0.875rem;
+  font-size: 1rem;
+  font-family: inherit;
+  color: var(--gs-ink, #181c1a);
+  background: var(--gs-bg, #faf8f4);
+  border: 1px solid #b8b2a6;
+  border-radius: 10px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+[data-theme="dark"] .pengurus-field input {
+  color: var(--gs-ink, #f4f1ea);
+  background: var(--gs-bg, #111412);
+  border-color: #46534b;
+}
+
+.pengurus-field input:focus {
+  outline: none;
+  border-color: #065f46;
+  box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.2);
+}
+
+[data-theme="dark"] .pengurus-field input:focus {
+  border-color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.24);
+}
+
+.pengurus-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pengurus-password-wrap input {
+  padding-right: 3rem;
+}
+
+.pengurus-eye-btn {
+  position: absolute;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--gs-muted, #4a524d);
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+[data-theme="dark"] .pengurus-eye-btn {
+  color: var(--gs-muted, #b5bdb7);
+}
+
+.pengurus-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.75rem 1.25rem;
+  margin-top: 0.25rem;
+  border-radius: 10px;
+  background: #065f46;
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.pengurus-submit-btn:hover:not(:disabled) {
+  background: #047857;
+}
+
+.pengurus-submit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pengurus-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+[data-theme="dark"] .pengurus-submit-btn {
+  background: #34d399;
+  color: #07231a;
+}
+
+[data-theme="dark"] .pengurus-submit-btn:hover:not(:disabled) {
+  background: #6ee7b7;
+}
+
+/* PIN Panel (Ibu Devi) */
+.pengurus-pin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pengurus-pin-dots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.pengurus-pin-dot {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid #b8b2a6;
+  background: var(--gs-bg, #faf8f4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+[data-theme="dark"] .pengurus-pin-dot {
+  border-color: #46534b;
+  background: var(--gs-bg, #111412);
+}
+
+.pengurus-pin-dot.is-filled {
+  border-color: #065f46;
+  background: #ecfdf5;
+}
+
+[data-theme="dark"] .pengurus-pin-dot.is-filled {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.pengurus-pin-dot.is-filled::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #065f46;
+}
+
+[data-theme="dark"] .pengurus-pin-dot.is-filled::after {
+  background: #6ee7b7;
+}
+
+.pengurus-pin-text-input {
+  text-align: center;
+  letter-spacing: 0.25em;
+  font-weight: 700;
+}
+
+.pengurus-numpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.pengurus-num-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--gs-border, #d6cfc2);
+  background: var(--gs-bg, #faf8f4);
+  color: var(--gs-ink, #181c1a);
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+[data-theme="dark"] .pengurus-num-btn {
+  border-color: #35403a;
+  background: var(--gs-bg, #111412);
+  color: var(--gs-ink, #f4f1ea);
+}
+
+.pengurus-num-btn:hover:not(:disabled) {
+  background: var(--gs-surface-muted, #f2ede4);
+}
+
+[data-theme="dark"] .pengurus-num-btn:hover:not(:disabled) {
+  background: var(--gs-surface-muted, #222824);
+}
+
+.pengurus-num-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pengurus-num-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pengurus-num-muted {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pengurus-pin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gs-emerald-text, #047857);
+}
+
+[data-theme="dark"] .pengurus-pin-loading {
+  color: #6ee7b7;
+}
+
+.pengurus-spinner {
+  animation: pengurusSpin 0.8s linear infinite;
+}
+
+@keyframes pengurusSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

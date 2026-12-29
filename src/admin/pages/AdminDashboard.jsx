@@ -12,19 +12,18 @@ import './AdminDashboard.css';
 
 const AdminDashboard = () => {
     const {
-        admin, logout, getUsers, createUser, updateUser, deleteUser,
+        admin, users, logout, fetchUsers, createUser, updateUser, deleteUser,
         isSuperAdmin, canCreateUsers, canCreateAdmins, hasModuleAccess
     } = useAdminAuth();
     const navigate = useNavigate();
 
     const [activeTab, setActiveTab] = useState('overview');
-    const [users, setUsers] = useState([]);
     const [showUserModal, setShowUserModal] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
     const [theme, setTheme] = useState('dark');
 
     useEffect(() => {
-        setUsers(getUsers());
+        fetchUsers();
     }, []);
 
     const handleLogout = () => {
@@ -89,11 +88,11 @@ const AdminDashboard = () => {
     // Spiritual is always visible for all users (personal tool), others are filtered by module access
     const filteredModules = moduleCards.filter(m => m.id === 'spiritual' || hasModuleAccess(m.id));
 
-    const handleDeleteUser = (userId) => {
+    const handleDeleteUser = async (userId) => {
         if (window.confirm('Yakin ingin menghapus user ini?')) {
-            const result = deleteUser(userId);
-            if (result.success) {
-                setUsers(getUsers());
+            const result = await deleteUser(userId);
+            if (!result.success) {
+                alert(result.error || 'Gagal menghapus user');
             }
         }
     };
@@ -101,24 +100,29 @@ const AdminDashboard = () => {
     const UserModal = () => {
         const [formData, setFormData] = useState({
             username: editingUser?.username || '',
-            password: editingUser ? '' : '',
+            password: '',
             name: editingUser?.name || '',
             email: editingUser?.email || '',
             role: editingUser?.role || ROLES.ADMIN_ANGSURAN
         });
 
-        const handleSubmit = (e) => {
+        const handleSubmit = async (e) => {
             e.preventDefault();
 
+            let result;
             if (editingUser) {
                 const updates = { ...formData };
                 if (!updates.password) delete updates.password;
-                updateUser(editingUser.id, updates);
+                result = await updateUser(editingUser.id, updates);
             } else {
-                createUser(formData);
+                result = await createUser(formData);
             }
 
-            setUsers(getUsers());
+            if (!result?.success) {
+                alert(result?.error || 'Gagal menyimpan user');
+                return;
+            }
+
             setShowUserModal(false);
             setEditingUser(null);
         };

@@ -62,17 +62,33 @@ export const ROLE_PERMISSIONS = {
     }
 };
 
+// Normalize legacy role names (e.g. 'superadmin' -> 'super_admin')
+const normalizeRole = (role) => {
+    if (role === 'superadmin') return ROLES.SUPER_ADMIN;
+    return role;
+};
+
 // Session storage key
 const SESSION_KEY = 'griya_admin_session';
 
 // Get session from sessionStorage
 const getSession = () => {
     const session = sessionStorage.getItem(SESSION_KEY);
-    return session ? JSON.parse(session) : null;
+    if (!session) return null;
+    try {
+        const parsed = JSON.parse(session);
+        return {
+            ...parsed,
+            role: normalizeRole(parsed.role)
+        };
+    } catch {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+    }
 };
 
 // Set session to sessionStorage
-const setSession = (user) => {
+const setSession = async (user) => {
     const sessionData = {
         ...user,
         password: undefined // Don't store password in session
@@ -81,7 +97,7 @@ const setSession = (user) => {
 
     // SSO: If SuperAdmin, set signed session for other modules
     if (user.role === ROLES.SUPER_ADMIN) {
-        setSignedSSOSession(user);
+        await setSignedSSOSession(user);
     }
 };
 
@@ -127,28 +143,34 @@ export const AdminAuthProvider = ({ children }) => {
                 .ilike('username', username.trim())
                 .eq('password', password)
                 .eq('is_active', true)
-                .single();
+                .maybeSingle();
 
-            if (error || !data) {
+            if (error) {
+                console.error('Login query error:', error);
+                return { success: false, error: 'Koneksi database bermasalah. Hubungi administrator.' };
+            }
+
+            if (!data) {
                 return { success: false, error: 'Username atau password salah' };
             }
 
-            // Update last_login
+            // Update last_login (non-blocking if RLS restricts updates)
             await supabase
                 .from('portal_users')
                 .update({ last_login: new Date().toISOString() })
                 .eq('id', data.id);
 
+            const normalizedRole = normalizeRole(data.role);
             const userData = {
                 id: data.id,
                 username: data.username,
                 name: data.full_name || data.username,
                 email: data.email,
-                role: data.role,
+                role: normalizedRole,
                 moduleAccess: data.module_access || []
             };
 
-            setSession(userData);
+            await setSession(userData);
             setAdmin(userData);
 
             return { success: true, admin: userData };
@@ -189,18 +211,19 @@ export const AdminAuthProvider = ({ children }) => {
         }
 
         try {
+            const roleModules = ROLE_PERMISSIONS[userData.role]?.modules || [];
             // Note: Passwords are in plaintext in DB
             const { data, error } = await supabase
                 .from('portal_users')
                 .insert([{
-                    username: userData.username,
+                    username: userData.username.trim(),
                     password: userData.password,
                     full_name: userData.name,
-                    email: userData.email,
+                    email: userData.email || null,
                     role: userData.role,
                     is_active: true,
-                    module_access: userData.moduleAccess || [],
-                    created_by: admin?.id
+                    module_access: userData.moduleAccess?.length ? userData.moduleAccess : roleModules,
+                    created_by: admin?.id || null
                 }])
                 .select()
                 .single();
@@ -305,7 +328,7 @@ export const AdminAuthProvider = ({ children }) => {
                 username: u.username,
                 name: u.full_name || u.username,
                 email: u.email,
-                role: u.role,
+                role: normalizeRole(u.role),
                 moduleAccess: u.module_access || [],
                 isActive: u.is_active,
                 createdAt: u.created_at,

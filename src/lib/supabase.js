@@ -4,9 +4,15 @@
  */
 import { createClient } from '@supabase/supabase-js';
 
-// Use Angsuran Supabase instance as the main auth database
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL_ANGSURAN;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY_ANGSURAN;
+// Prefer explicit Portal auth Supabase, fallback to active Internet/Musholla Supabase, then Angsuran
+const supabaseUrl =
+    import.meta.env.VITE_SUPABASE_URL_PORTAL ||
+    import.meta.env.VITE_SUPABASE_URL_INTERNET ||
+    import.meta.env.VITE_SUPABASE_URL_ANGSURAN;
+const supabaseAnonKey =
+    import.meta.env.VITE_SUPABASE_ANON_KEY_PORTAL ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY_INTERNET ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY_ANGSURAN;
 
 if (!supabaseUrl || !supabaseAnonKey) {
     console.warn('Portal Supabase credentials not found. Auth will not work.');
