@@ -203,10 +203,10 @@ export const buildMonitoringRecords = ({
                     }
                 } else if (manualStatus?.status) {
                     derivedStatus = manualStatus.status;
-                } else if (unit.status === 'lunas' || standardAmount === 0) {
-                    derivedStatus = 'Belum Mulai / Lainnya';
                 } else if (unit.status === 'pending_lunas') {
                     derivedStatus = 'Menunggu Pelunasan';
+                } else if (unit.status === 'lunas' || standardAmount === 0) {
+                    derivedStatus = 'Belum Mulai / Lainnya';
                 } else if (year > nowYear || (year === nowYear && monthIndex > nowMonth)) {
                     derivedStatus = 'Belum Mulai / Lainnya';
                 } else {
