@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
     getUnits,
     getPayments,
@@ -70,6 +71,27 @@ const STATUS_SLUG = {
 
 const PAGE_SIZE = 50;
 
+const formatCompactRp = (value) => {
+    const num = Number(value || 0);
+    if (num <= 0) return '-';
+    if (num >= 1_000_000) {
+        const jt = num / 1_000_000;
+        const formatted = jt % 1 === 0 ? String(jt) : jt.toFixed(2).replace(/0$/, '').replace('.', ',');
+        return `${formatted}jt`;
+    }
+    if (num >= 1_000) {
+        return `${Math.round(num / 1_000)}rb`;
+    }
+    return String(num);
+};
+
+const formatCleanInstallment = (label = '') => {
+    if (!label || label === '-') return '';
+    // Hide corrupted year-like installment numbers (e.g. "Ke-2025")
+    if (/Ke-\s*(19|20)\d{2}\b/.test(label)) return '';
+    return label;
+};
+
 const PaymentMonitoring = () => {
     const { user } = useAuth();
     const now = new Date();
@@ -83,6 +105,7 @@ const PaymentMonitoring = () => {
     // View mode: 'ringkasan' (Google Sheet Dashboard + Detail) | 'matriks' (12-Month Grid)
     const [activeView, setActiveView] = useState('ringkasan');
     const [showChartsMobile, setShowChartsMobile] = useState(false);
+    const [showPelunasanInMatrix, setShowPelunasanInMatrix] = useState(false);
 
     // 4 Interactive Cross-Year Filters + Search
     const [yearFilter, setYearFilter] = useState(String(now.getFullYear()));
@@ -126,6 +149,17 @@ const PaymentMonitoring = () => {
         setVisibleCount(PAGE_SIZE);
     }, [yearFilter, monthFilter, blockFilter, statusFilter, searchTerm]);
 
+    useEffect(() => {
+        if (!selectedRow) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setSelectedRow(null);
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [selectedRow]);
+
     const analytics = useMemo(() => {
         return computeMonitoringAnalytics({
             units,
@@ -141,11 +175,34 @@ const PaymentMonitoring = () => {
 
     const { availableYears, compareYears, filteredRows, kpis, charts } = analytics;
 
-    // Matrix data for Tab 2 (12 months for selected year)
+    // Matrix data for Tab 2 (12 months for selected year, excluding Lunas / Menunggu Pelunasan by default)
     const matrixYear = yearFilter === 'all' ? now.getFullYear() : Number(yearFilter);
-    const matrixUnits = useMemo(() => {
+
+    const excludedUnitIds = useMemo(() => {
+        const set = new Set();
+        units.forEach((u) => {
+            if (u.status === 'pending_lunas' || u.status === 'lunas') {
+                set.add(u.id);
+                return;
+            }
+            const hasPelunasanUpToYear = monthlyStatuses.some(
+                (ms) => ms.unitId === u.id && Number(ms.year) <= matrixYear && ms.status === 'Menunggu Pelunasan'
+            );
+            const hasPaymentInYear = payments.some((p) => {
+                if (p.unitId !== u.id) return false;
+                const yrStr = String(p.paymentMonthKey || p.paymentDate || '').slice(0, 4);
+                return Number(yrStr) === matrixYear;
+            });
+            if (hasPelunasanUpToYear && !hasPaymentInYear) {
+                set.add(u.id);
+            }
+        });
+        return set;
+    }, [units, monthlyStatuses, payments, matrixYear]);
+
+    const { matrixUnits, hiddenPelunasanCount } = useMemo(() => {
         const query = searchTerm.trim().toLowerCase();
-        return [...units]
+        const base = [...units]
             .sort((a, b) => compareBlockNumber(a.blockNumber, b.blockNumber))
             .filter((u) => {
                 if (blockFilter !== 'all' && getUnitBlockGroup(u.blockNumber) !== blockFilter) {
@@ -157,7 +214,14 @@ const PaymentMonitoring = () => {
                 }
                 return true;
             });
-    }, [units, blockFilter, searchTerm]);
+
+        const hiddenCount = base.filter((u) => excludedUnitIds.has(u.id)).length;
+        const visible = showPelunasanInMatrix
+            ? base
+            : base.filter((u) => !excludedUnitIds.has(u.id));
+
+        return { matrixUnits: visible, hiddenPelunasanCount: hiddenCount };
+    }, [units, blockFilter, searchTerm, excludedUnitIds, showPelunasanInMatrix]);
 
     const matrixLookup = useMemo(() => {
         const rows = buildMonitoringRecords({
@@ -173,6 +237,35 @@ const PaymentMonitoring = () => {
         });
         return map;
     }, [matrixUnits, payments, monthlyStatuses, matrixYear]);
+
+    const matrixSummary = useMemo(() => {
+        const byMonth = MONTHS_SHORT.map(() => ({ paidCount: 0, totalAmount: 0 }));
+        const byUnit = new Map();
+        let grandTotal = 0;
+        let grandPaidCells = 0;
+
+        matrixUnits.forEach((unit) => {
+            let unitPaidMonths = 0;
+            let unitTotal = 0;
+            MONTHS_SHORT.forEach((_, mIdx) => {
+                const row = matrixLookup.get(`${unit.id}|${mIdx}`);
+                if (!row) return;
+                if (row.paidAmount > 0) {
+                    unitTotal += row.paidAmount;
+                    byMonth[mIdx].totalAmount += row.paidAmount;
+                    grandTotal += row.paidAmount;
+                }
+                if (row.status === 'Lunas') {
+                    unitPaidMonths += 1;
+                    byMonth[mIdx].paidCount += 1;
+                    grandPaidCells += 1;
+                }
+            });
+            byUnit.set(unit.id, { paidMonths: unitPaidMonths, totalAmount: unitTotal });
+        });
+
+        return { byMonth, byUnit, grandTotal, grandPaidCells };
+    }, [matrixUnits, matrixLookup]);
 
     const handleResetFilters = () => {
         setYearFilter(String(now.getFullYear()));
@@ -640,7 +733,19 @@ const PaymentMonitoring = () => {
                                                 const slug = STATUS_SLUG[row.status] || 'belum-mulai';
                                                 const canEditFollowUp = row.paidAmount === 0;
                                                 return (
-                                                    <tr key={row.id}>
+                                                    <tr
+                                                        key={row.id}
+                                                        className="mon-clickable-row"
+                                                        onClick={() => openRowModal(row)}
+                                                        tabIndex={0}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                                e.preventDefault();
+                                                                openRowModal(row);
+                                                            }
+                                                        }}
+                                                        title="Klik untuk lihat detail pembayaran"
+                                                    >
                                                         <td className="mon-mono">{row.txId}</td>
                                                         <td>{row.monthShort} {row.year}</td>
                                                         <td>
@@ -657,7 +762,7 @@ const PaymentMonitoring = () => {
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td>
+                                                        <td onClick={(e) => e.stopPropagation()}>
                                                             {canEditFollowUp ? (
                                                                 <select
                                                                     aria-label={`Ubah status ${row.blockNumber}`}
@@ -681,11 +786,11 @@ const PaymentMonitoring = () => {
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td>{row.installmentLabel}</td>
+                                                        <td>{formatCleanInstallment(row.installmentLabel) || '-'}</td>
                                                         <td className="mon-notes-cell" title={row.notes}>
                                                             {row.notes}
                                                         </td>
-                                                        <td>
+                                                        <td onClick={(e) => e.stopPropagation()}>
                                                             <div className="mon-row-actions">
                                                                 {row.paidAmount > 0 && (
                                                                     <button
@@ -735,7 +840,11 @@ const PaymentMonitoring = () => {
                                         const slug = STATUS_SLUG[row.status] || 'belum-mulai';
                                         const canEditFollowUp = row.paidAmount === 0;
                                         return (
-                                            <article key={row.id} className="mon-mobile-card">
+                                            <article
+                                                key={row.id}
+                                                className="mon-mobile-card mon-clickable-card"
+                                                onClick={() => openRowModal(row)}
+                                            >
                                                 <div className="mon-mc-top">
                                                     <div>
                                                         <span className="mon-block-pill">{row.blockNumber}</span>
@@ -773,7 +882,7 @@ const PaymentMonitoring = () => {
 
                                                 <p className="mon-mc-notes">{row.notes}</p>
 
-                                                <div className="mon-mc-actions">
+                                                <div className="mon-mc-actions" onClick={(e) => e.stopPropagation()}>
                                                     {canEditFollowUp && (
                                                         <button
                                                             type="button"
@@ -835,7 +944,7 @@ const PaymentMonitoring = () => {
                     </section>
                 </>
             ) : (
-                /* Tab 2: Matriks 12 Bulan */
+                /* Tab 2: Matriks 12 Bulan Detail (Khusus Unit Aktif Bayar) */
                 <section className="mon-matrix-section" aria-label="Matriks pembayaran 12 bulan">
                     <div className="mon-matrix-bar">
                         <div className="year-selector">
@@ -856,85 +965,154 @@ const PaymentMonitoring = () => {
                             </button>
                         </div>
 
-                        <div className="status-legend">
-                            <div className="legend-item">
-                                <CheckCircle size={15} className="text-success" aria-hidden="true" />
-                                <span>Lunas</span>
-                            </div>
-                            <div className="legend-item">
-                                <AlertTriangle size={15} className="text-warning" aria-hidden="true" />
-                                <span>Kurang Bayar</span>
-                            </div>
-                            <div className="legend-item">
-                                <Clock size={15} className="text-info" aria-hidden="true" />
-                                <span>Konfirmasi</span>
-                            </div>
-                            <div className="legend-item">
-                                <span className="legend-dot-red" aria-hidden="true" />
-                                <span>No Respon / Belum</span>
-                            </div>
+                        <div className="mon-matrix-meta-bar">
+                            <span className="mon-matrix-count">
+                                Menampilkan <strong>{matrixUnits.length} unit aktif bayar</strong>
+                                {!showPelunasanInMatrix && hiddenPelunasanCount > 0 && (
+                                    <> · {hiddenPelunasanCount} unit Lunas / Menunggu Pelunasan disembunyikan</>
+                                )}
+                            </span>
+                            {hiddenPelunasanCount > 0 && (
+                                <button
+                                    type="button"
+                                    className="mon-pelunasan-toggle"
+                                    onClick={() => setShowPelunasanInMatrix((prev) => !prev)}
+                                >
+                                    {showPelunasanInMatrix ? 'Sembunyikan Pelunasan' : 'Tampilkan Pelunasan'}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="status-legend">
+                        <div className="legend-item">
+                            <span className="legend-chip is-lunas">2,45jt</span>
+                            <span>Lunas (Nominal &amp; Ke-)</span>
+                        </div>
+                        <div className="legend-item">
+                            <span className="legend-chip is-kurang">Kurang</span>
+                            <span>Kurang Bayar</span>
+                        </div>
+                        <div className="legend-item">
+                            <span className="legend-chip is-konfirmasi">Konf.</span>
+                            <span>Konfirmasi Ibu Devi</span>
+                        </div>
+                        <div className="legend-item">
+                            <span className="legend-chip is-no-respon">No Resp</span>
+                            <span>No Respon / Belum Bayar</span>
+                        </div>
+                        <div className="legend-item">
+                            <span className="legend-chip is-belum-mulai">-</span>
+                            <span>Belum Mulai</span>
                         </div>
                     </div>
 
                     <div className="monitoring-matrix-container">
-                        <table className="monitoring-table">
+                        <table className="monitoring-table mon-matrix-detailed">
                             <thead>
                                 <tr>
                                     <th className="sticky-col">Unit &amp; Warga</th>
                                     {MONTHS_SHORT.map((m) => (
                                         <th key={m}>{m}</th>
                                     ))}
+                                    <th className="sticky-col-right">Rekap {matrixYear}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {matrixUnits.length > 0 ? (
-                                    matrixUnits.map((unit) => (
-                                        <tr key={unit.id}>
-                                            <td className="sticky-col unit-info-cell">
-                                                <div className="unit-block">{unit.blockNumber}</div>
-                                                <div className="unit-name">{unit.residentName}</div>
-                                            </td>
-                                            {MONTHS_SHORT.map((_, mIdx) => {
-                                                const cellRow = matrixLookup.get(`${unit.id}|${mIdx}`);
-                                                const st = cellRow?.status || 'Belum Bayar';
-                                                const slug = STATUS_SLUG[st] || 'belum-mulai';
-                                                return (
-                                                    <td
-                                                        key={mIdx}
-                                                        className="status-cell"
-                                                        onClick={() => cellRow && openRowModal(cellRow)}
-                                                        title={`${unit.blockNumber} ${MONTHS_ID[mIdx]} ${matrixYear}: ${st}`}
-                                                    >
-                                                        {st === 'Lunas' ? (
-                                                            <div className="status-indicator lunas">
-                                                                <CheckCircle size={18} aria-hidden="true" />
-                                                            </div>
-                                                        ) : st === 'Kurang Bayar' ? (
-                                                            <div className="status-indicator kurang">
-                                                                <AlertTriangle size={18} aria-hidden="true" />
-                                                            </div>
-                                                        ) : st === 'Konfirmasi Ibu Devi' ? (
-                                                            <div className="status-indicator konfirmasi">
-                                                                <Clock size={18} aria-hidden="true" />
-                                                            </div>
-                                                        ) : (
-                                                            <div className={`status-empty is-${slug}`}>
-                                                                <div className="dot" />
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                );
-                                            })}
-                                        </tr>
-                                    ))
+                                    matrixUnits.map((unit) => {
+                                        const uSummary = matrixSummary.byUnit.get(unit.id) || { paidMonths: 0, totalAmount: 0 };
+                                        return (
+                                            <tr key={unit.id}>
+                                                <td className="sticky-col unit-info-cell">
+                                                    <div className="unit-block">{unit.blockNumber}</div>
+                                                    <div className="unit-name">{unit.residentName}</div>
+                                                    {unit.monthlyPayment > 0 && (
+                                                        <div className="unit-std">
+                                                            Std: {formatCompactRp(unit.monthlyPayment)}/bln
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                {MONTHS_SHORT.map((_, mIdx) => {
+                                                    const cellRow = matrixLookup.get(`${unit.id}|${mIdx}`);
+                                                    const st = cellRow?.status || 'Belum Mulai / Lainnya';
+                                                    const slug = STATUS_SLUG[st] || 'belum-mulai';
+                                                    const cleanKe = formatCleanInstallment(cellRow?.installmentLabel);
+                                                    const primaryText =
+                                                        st === 'Lunas' || st === 'Kurang Bayar'
+                                                            ? formatCompactRp(cellRow?.paidAmount)
+                                                            : st === 'Konfirmasi Ibu Devi'
+                                                                ? 'Konf.'
+                                                                : st === 'No Respon'
+                                                                    ? 'No Resp'
+                                                                    : st === 'Belum Bayar'
+                                                                        ? 'Belum'
+                                                                        : st === 'Menunggu Pelunasan'
+                                                                            ? 'Pelunasan'
+                                                                            : '-';
+                                                    const subText =
+                                                        st === 'Lunas'
+                                                            ? (cleanKe || 'Lunas')
+                                                            : st === 'Kurang Bayar'
+                                                                ? 'Kurang'
+                                                                : st === 'Konfirmasi Ibu Devi'
+                                                                    ? 'Ibu Devi'
+                                                                    : '';
+                                                    return (
+                                                        <td key={mIdx} className="status-cell">
+                                                            <button
+                                                                type="button"
+                                                                className={`matrix-cell-btn is-${slug}`}
+                                                                onClick={() => cellRow && openRowModal(cellRow)}
+                                                                title={`${unit.blockNumber} ${MONTHS_ID[mIdx]} ${matrixYear} • ${st}${cellRow?.paidAmount ? ` (${formatRupiah(cellRow.paidAmount)})` : ''}`}
+                                                            >
+                                                                <span className="mcb-main">{primaryText}</span>
+                                                                {subText && <span className="mcb-sub">{subText}</span>}
+                                                            </button>
+                                                        </td>
+                                                    );
+                                                })}
+                                                <td className="sticky-col-right unit-summary-cell" title={`Total ${matrixYear}: ${formatRupiah(uSummary.totalAmount)}`}>
+                                                    <div className="us-count">{uSummary.paidMonths}/12 bln</div>
+                                                    <div className="us-total">
+                                                        {uSummary.totalAmount > 0 ? `Rp ${formatCompactRp(uSummary.totalAmount)}` : 'Rp 0'}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 ) : (
                                     <tr>
-                                        <td colSpan={13} className="empty-state">
-                                            Data unit tidak ditemukan.
+                                        <td colSpan={14} className="empty-state">
+                                            Data unit aktif tidak ditemukan pada filter ini.
                                         </td>
                                     </tr>
                                 )}
                             </tbody>
+                            {matrixUnits.length > 0 && (
+                                <tfoot>
+                                    <tr className="matrix-total-row">
+                                        <td className="sticky-col">
+                                            <div className="unit-block">TOTAL BULAN</div>
+                                            <div className="unit-name">{matrixUnits.length} unit aktif</div>
+                                        </td>
+                                        {matrixSummary.byMonth.map((m, idx) => (
+                                            <td key={idx} className="matrix-foot-cell" title={`${MONTHS_ID[idx]} ${matrixYear}: ${formatRupiah(m.totalAmount)}`}>
+                                                <div className="mfc-count">{m.paidCount} lunas</div>
+                                                <div className="mfc-total">
+                                                    {m.totalAmount > 0 ? formatCompactRp(m.totalAmount) : '-'}
+                                                </div>
+                                            </td>
+                                        ))}
+                                        <td className="sticky-col-right matrix-grand-cell" title={`Grand Total ${matrixYear}: ${formatRupiah(matrixSummary.grandTotal)}`}>
+                                            <div className="us-count">{matrixSummary.grandPaidCells} lunas</div>
+                                            <div className="us-total">
+                                                Rp {formatCompactRp(matrixSummary.grandTotal)}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            )}
                         </table>
                     </div>
                 </section>
@@ -970,13 +1148,31 @@ const PaymentMonitoring = () => {
 
                         <div className="modal-content">
                             <div className="detail-row">
+                                <span className="label">Tanggal Bayar</span>
+                                <span className="value">
+                                    {selectedRow.paymentDate ? formatDate(selectedRow.paymentDate) : '-'}
+                                </span>
+                            </div>
+                            <div className="detail-row">
+                                <span className="label">Angsuran Ke-</span>
+                                <span className="value">
+                                    {formatCleanInstallment(selectedRow.installmentLabel) || '-'}
+                                </span>
+                            </div>
+                            <div className="detail-row">
                                 <span className="label">Tagihan Standar</span>
                                 <span className="value">{formatRupiah(selectedRow.standardAmount)}</span>
                             </div>
                             <div className="detail-row">
                                 <span className="label">Sudah Dibayar</span>
-                                <span className="value">{formatRupiah(selectedRow.paidAmount)}</span>
+                                <span className="value text-success">{formatRupiah(selectedRow.paidAmount)}</span>
                             </div>
+                            {selectedRow.addonTotal > 0 && (
+                                <div className="detail-row">
+                                    <span className="label">Bangunan Tambahan</span>
+                                    <span className="value">{formatRupiah(selectedRow.addonTotal)}</span>
+                                </div>
+                            )}
                             {selectedRow.shortfallAmount > 0 && selectedRow.standardAmount > 0 && (
                                 <div className="detail-row">
                                     <span className="label">Sisa / Kurang Bayar</span>
@@ -991,6 +1187,40 @@ const PaymentMonitoring = () => {
                                     {selectedRow.status}
                                 </span>
                             </div>
+                            {selectedRow.notes && (
+                                <div className="detail-note-box">
+                                    <span className="label">Keterangan</span>
+                                    <p>{selectedRow.notes}</p>
+                                </div>
+                            )}
+
+                            {selectedRow.allPayments && selectedRow.allPayments.length > 1 && (
+                                <div className="detail-tx-list">
+                                    <h4>Rincian Transaksi Bulan Ini ({selectedRow.allPayments.length})</h4>
+                                    {selectedRow.allPayments.map((tx, idx) => (
+                                        <div key={tx.id || idx} className="detail-tx-item">
+                                            <div>
+                                                <strong>{formatRupiah(tx.amount)}</strong>
+                                                <span>
+                                                    {tx.paymentDate ? formatDate(tx.paymentDate) : '-'}
+                                                    {tx.installmentNo && Number(tx.installmentNo) < 1900 ? ` · Ke-${tx.installmentNo}` : ''}
+                                                </span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="mon-act-btn is-kwitansi"
+                                                onClick={() => generateKwitansi(tx, selectedRow.unit, {
+                                                    txId: selectedRow.txId,
+                                                    periodLabel: `${selectedRow.monthName} ${selectedRow.year}`
+                                                })}
+                                            >
+                                                <Printer size={13} aria-hidden="true" />
+                                                <span>Kwitansi</span>
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
 
                             {selectedRow.paidAmount > 0 ? (
                                 <>
@@ -1044,6 +1274,13 @@ const PaymentMonitoring = () => {
                                                 <span>Cetak Invoice Kekurangan</span>
                                             </button>
                                         )}
+                                        <Link
+                                            to={`/angsuran/admin/units/${selectedRow.unitId}`}
+                                            className="mon-act-btn is-edit"
+                                        >
+                                            <ExternalLink size={15} aria-hidden="true" />
+                                            <span>Profil Unit</span>
+                                        </Link>
                                     </div>
                                 </>
                             ) : (
