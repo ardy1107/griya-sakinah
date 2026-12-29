@@ -1,6 +1,7 @@
 -- ============================================================================
 -- Donasi Santri Musholla As-Sakinah — Database Setup
--- Target: Portal / Internet / Musholla Supabase (wxfbulscyogddqsnmqhc)
+-- Actual Deployed Project: Angsuran Supabase (gxdelxjdgkwscnojhlhc)
+-- Note: donasiSantriService.js checks Portal/Musholla first, then Angsuran.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
