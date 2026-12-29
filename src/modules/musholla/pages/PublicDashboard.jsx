@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
     LayoutDashboard, Users, BookOpen, Hammer,
-    Sun, Moon, Home, RefreshCw, ShieldCheck
+    Sun, Moon, Home, RefreshCw, ShieldCheck, Landmark
 } from 'lucide-react';
 import { LoadingSpinner } from '../components/ui';
 import { getProgressGallery } from '../lib/supabase';
@@ -24,7 +24,13 @@ export default function PublicDashboard() {
     const [data, setData] = useState(null);
     const [galleryPhotos, setGalleryPhotos] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [darkMode, setDarkMode] = useState(true);
+    const [darkMode, setDarkMode] = useState(() => localStorage.getItem('theme') === 'dark');
+
+    useEffect(() => {
+        const nextTheme = darkMode ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', nextTheme);
+        localStorage.setItem('theme', nextTheme);
+    }, [darkMode]);
     const [activeTab, setActiveTab] = useState('overview');
     const [pembukuanInitialYear, setPembukuanInitialYear] = useState(2025);
 
@@ -88,26 +94,24 @@ export default function PublicDashboard() {
     }, [data, filters]);
 
     const theme = {
-        pageBg: darkMode
-            ? 'linear-gradient(160deg, #071310 0%, #0b1917 50%, #0f172a 100%)'
-            : 'linear-gradient(160deg, #f0fdf4 0%, #ecfdf5 45%, #f8fafc 100%)',
-        cardBg: darkMode ? 'rgba(17, 24, 39, 0.85)' : '#ffffff',
-        cardBorder: darkMode ? 'rgba(255, 255, 255, 0.1)' : '#d1fae5',
-        rowBorder: darkMode ? 'rgba(255, 255, 255, 0.07)' : '#e5e7eb',
-        gridStroke: darkMode ? 'rgba(255, 255, 255, 0.08)' : '#e5e7eb',
-        textPrimary: darkMode ? '#f9fafb' : '#111827',
-        textSecondary: darkMode ? '#e5e7eb' : '#374151',
-        textMuted: darkMode ? '#9ca3af' : '#6b7280',
-        emerald: darkMode ? '#34D399' : '#059669',
-        rose: darkMode ? '#FB7185' : '#E11D48',
+        pageBg: darkMode ? '#111412' : '#faf8f4',
+        cardBg: darkMode ? '#191e1b' : '#ffffff',
+        cardBorder: darkMode ? '#2c3530' : '#dfd8ca',
+        rowBorder: darkMode ? '#262f2a' : '#ece5d8',
+        gridStroke: darkMode ? 'rgba(255, 255, 255, 0.08)' : '#e6dfd2',
+        textPrimary: darkMode ? '#f4f1ea' : '#181c1a',
+        textSecondary: darkMode ? '#d5ddd8' : '#313834',
+        textMuted: darkMode ? '#a8b3ac' : '#4a524d',
+        emerald: darkMode ? '#34d399' : '#065f46',
+        rose: darkMode ? '#fb7185' : '#b91c1c',
         inputStyle: {
             width: '100%',
             minHeight: '42px',
             padding: '0 12px',
             borderRadius: '10px',
-            border: `1px solid ${darkMode ? 'rgba(255,255,255,0.14)' : '#d1d5db'}`,
-            background: darkMode ? '#0f172a' : '#ffffff',
-            color: darkMode ? '#f9fafb' : '#111827',
+            border: `1px solid ${darkMode ? '#3c4841' : '#c9bfae'}`,
+            background: darkMode ? '#111412' : '#ffffff',
+            color: darkMode ? '#f4f1ea' : '#181c1a',
             fontSize: '13px',
             fontWeight: 500,
             outline: 'none',
@@ -129,13 +133,13 @@ export default function PublicDashboard() {
     }
 
     return (
-        <div style={{ minHeight: '100vh', background: theme.pageBg, color: theme.textPrimary, transition: 'background 0.25s ease' }}>
-            {/* Top Emerald Header Banner matching spreadsheet header */}
+        <div style={{ minHeight: '100vh', background: theme.pageBg, color: theme.textPrimary, fontFamily: 'var(--gs-font-sans, "Plus Jakarta Sans", sans-serif)', transition: 'background 0.25s ease' }}>
+            {/* Top Emerald Header Banner matching Portal Griya Sakinah identity */}
             <header style={{
-                background: 'linear-gradient(135deg, #064E3B 0%, #065F46 65%, #047857 100%)',
-                borderBottom: '2px solid rgba(251, 191, 36, 0.35)',
+                background: 'linear-gradient(155deg, #064e3b 0%, #065f46 65%, #047857 100%)',
+                borderBottom: '2px solid rgba(251, 191, 36, 0.4)',
                 color: '#ffffff',
-                padding: '16px 20px',
+                padding: '18px 20px',
             }}>
                 <div style={{ maxWidth: '1360px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
@@ -143,6 +147,7 @@ export default function PublicDashboard() {
                             <button
                                 type="button"
                                 onClick={handleEmblemClick}
+                                aria-label="Musholla As-Sakinah"
                                 title="Musholla As-Sakinah"
                                 style={{
                                     width: '44px',
@@ -155,16 +160,15 @@ export default function PublicDashboard() {
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     cursor: 'pointer',
-                                    fontSize: '20px',
                                     flexShrink: 0
                                 }}
                             >
-                                🕌
+                                <Landmark size={22} aria-hidden="true" />
                             </button>
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                    <h1 style={{ fontSize: '1.15rem', fontWeight: 900, letterSpacing: '0.02em', margin: 0 }}>
-                                        DASHBOARD KEUANGAN ALL-TIME — MUSHOLLA AS-SAKINAH (2023–2027+)
+                                    <h1 style={{ fontFamily: 'var(--gs-font-display, "Fraunces", serif)', fontSize: '1.25rem', fontWeight: 600, letterSpacing: '0.01em', margin: 0 }}>
+                                        Laporan Kas Musholla As-Sakinah (2023–2027+)
                                     </h1>
                                 </div>
                                 <p style={{ fontSize: '12px', color: '#d1fae5', marginTop: '2px' }}>
@@ -338,7 +342,7 @@ export default function PublicDashboard() {
                 fontSize: '12px',
                 color: theme.textMuted
             }}>
-                <p>Musholla As-Sakinah • Warga Jl. TMMD 124 — Laporan Keuangan Transparan</p>
+                <p>Musholla As-Sakinah • Warga Jl. TMMD 124 • Laporan Keuangan Transparan</p>
             </footer>
         </div>
     );

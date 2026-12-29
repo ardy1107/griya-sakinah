@@ -5,18 +5,19 @@ const ThemeContext = createContext()
 export function ThemeProvider({ children }) {
     const [theme, setTheme] = useState(() => {
         try {
-            return localStorage.getItem('theme') || 'dark'
-        } catch (e) {
-            return 'dark'
+            return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
+        } catch {
+            return 'light'
         }
     })
 
     useEffect(() => {
         try {
             localStorage.setItem('theme', theme)
-        } catch (e) {
+        } catch {
             console.warn('Could not save theme to localStorage')
         }
+        document.documentElement.setAttribute('data-theme', theme)
         if (theme === 'light') {
             document.body.classList.add('light-theme')
         } else {

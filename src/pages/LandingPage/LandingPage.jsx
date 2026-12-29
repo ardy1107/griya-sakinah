@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    Home,
     Wifi,
     HeartHandshake,
     Users,
@@ -102,7 +101,7 @@ const LandingPage = () => {
 
     const supportingServices = [
         {
-            index: '02',
+            index: '01',
             id: 'internet',
             category: 'Koneksi Warga',
             title: 'Internet Sakinah',
@@ -114,7 +113,7 @@ const LandingPage = () => {
             items: ['Cek Tagihan', 'Info Paket', 'Riwayat']
         },
         {
-            index: '03',
+            index: '02',
             id: 'musholla',
             category: 'Ibadah & Kas',
             title: 'Musholla Sakinah',
@@ -123,19 +122,19 @@ const LandingPage = () => {
             icon: HeartHandshake,
             link: '/musholla',
             cta: 'Lihat Kas Musholla',
-            items: ['Donasi', 'Laporan Kas', 'Kegiatan']
+            items: ['Donasi', 'Laporan Kas', 'Agenda Ibadah']
         },
         {
-            index: '04',
+            index: '03',
             id: 'komunitas',
             category: 'Kebersamaan',
             title: 'Komunitas Sakinah',
             description:
-                'Informasi arisan warga, jadwal takjil Ramadan, program peduli tetangga, dan direktori kontak perumahan.',
+                'Jadwal takjil Ramadhan, pengumuman warga, arisan, dan program kebersamaan perumahan.',
             icon: Users,
             link: '/komunitas',
             cta: 'Masuk Hub Komunitas',
-            items: ['Arisan', 'Takjil', 'Peduli', 'Direktori']
+            items: ['Takjil', 'Pengumuman', 'Kerja Bakti', 'Arisan']
         }
     ];
 
@@ -328,7 +327,7 @@ const LandingPage = () => {
                             </h1>
 
                             <p className="gs-hero-lead">
-                                Cek status angsuran rumah, pantau tagihan internet blok, lihat laporan kas musholla, dan ikuti agenda komunitas warga Griya Sakinah kapan saja.
+                                Pantau tagihan internet blok, lihat laporan kas musholla, dukung Donasi Santri As-Sakinah 2027, dan ikuti agenda komunitas warga Griya Sakinah kapan saja.
                             </p>
 
                             <div className="gs-hero-actions">
@@ -350,19 +349,6 @@ const LandingPage = () => {
                             </div>
 
                             <div className="gs-quick-links">
-                                <Link to="/angsuran" className="gs-quick-item">
-                                    <span className="gs-quick-icon">
-                                        <Home size={20} aria-hidden="true" />
-                                    </span>
-                                    <span className="gs-quick-body">
-                                        <span className="gs-quick-title">Cek Angsuran Rumah</span>
-                                        <span className="gs-quick-desc">
-                                            Cari nama warga atau nomor blok rumah
-                                        </span>
-                                    </span>
-                                    <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
-                                </Link>
-
                                 <Link to="/internet" className="gs-quick-item">
                                     <span className="gs-quick-icon">
                                         <Wifi size={20} aria-hidden="true" />
@@ -401,6 +387,19 @@ const LandingPage = () => {
                                     </span>
                                     <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
                                 </Link>
+
+                                <Link to="/komunitas" className="gs-quick-item">
+                                    <span className="gs-quick-icon">
+                                        <Users size={20} aria-hidden="true" />
+                                    </span>
+                                    <span className="gs-quick-body">
+                                        <span className="gs-quick-title">Komunitas Sakinah</span>
+                                        <span className="gs-quick-desc">
+                                            Jadwal takjil, pengumuman &amp; kegiatan warga
+                                        </span>
+                                    </span>
+                                    <ArrowUpRight size={18} className="gs-quick-arrow" aria-hidden="true" />
+                                </Link>
                             </div>
                         </aside>
                     </div>
@@ -418,32 +417,6 @@ const LandingPage = () => {
                                 Pilih layanan yang dibutuhkan untuk memeriksa tagihan, laporan keuangan, atau kegiatan komunitas warga.
                             </p>
                         </div>
-
-                        {/* Flagship Card: Angsuran Sakinah */}
-                        <article className="gs-flagship-card">
-                            <div className="gs-flagship-main">
-                                <div className="gs-flagship-top">
-                                    <span className="gs-service-index">01 · Hunian &amp; Cicilan</span>
-                                    <span className="gs-flagship-tag">Layanan Inti</span>
-                                </div>
-                                <h3 className="gs-flagship-title">Angsuran Sakinah</h3>
-                                <p className="gs-flagship-desc">
-                                    Pantau status cicilan rumah, riwayat pembayaran setiap bulan, tanda terima, dan pengingat jatuh tempo secara terbuka untuk setiap unit warga.
-                                </p>
-                                <div className="gs-tag-row">
-                                    <span className="gs-tag">Status Cicilan</span>
-                                    <span className="gs-tag">Riwayat Bayar</span>
-                                    <span className="gs-tag">Pengingat Jatuh Tempo</span>
-                                </div>
-                            </div>
-
-                            <div className="gs-flagship-actions">
-                                <Link to="/angsuran" className="gs-btn gs-btn-primary">
-                                    <span>Cek Angsuran Warga</span>
-                                    <ArrowUpRight size={18} aria-hidden="true" />
-                                </Link>
-                            </div>
-                        </article>
 
                         {/* Supporting Services Grid */}
                         <div className="gs-supporting-grid">
@@ -480,11 +453,11 @@ const LandingPage = () => {
                             })}
                         </div>
 
-                        {/* Program Aktif 2027: Donasi Santri Musholla As-Sakinah (di bawah Musholla) */}
+                        {/* Program Aktif 2027: Donasi Santri Musholla As-Sakinah */}
                         <article className="gs-flagship-card gs-santri-band">
                             <div className="gs-flagship-main">
                                 <div className="gs-flagship-top">
-                                    <span className="gs-service-index">05 · Program Donasi Santri</span>
+                                    <span className="gs-service-index">04 · Program Donasi Santri</span>
                                     <span className="gs-flagship-tag">Program Berjalan 2027</span>
                                 </div>
                                 <h3 className="gs-flagship-title">Donasi Santri Musholla As-Sakinah</h3>
@@ -521,10 +494,10 @@ const LandingPage = () => {
                                 Keterbukaan informasi untuk seluruh keluarga besar Griya Sakinah.
                             </h2>
                             <p className="gs-about-paragraph">
-                                Portal ini menyatukan pencatatan angsuran rumah, iuran internet warga, kas musholla, dan agenda komunitas dalam satu alamat web yang ringan diakses dari ponsel maupun komputer.
+                                Portal ini menyatukan transparansi iuran internet warga, kas musholla, donasi santri, dan agenda komunitas dalam satu alamat web yang ringan diakses dari ponsel maupun komputer.
                             </p>
                             <p className="gs-about-paragraph">
-                                Warga dapat langsung memeriksa tagihan dan laporan publik tanpa harus login, sementara pembaruan data dibatasi hanya untuk admin pengelola.
+                                Demi menjaga privasi data pribadi warga, pencatatan angsuran rumah dikelola khusus oleh pengurus melalui Login Admin, sedangkan layanan fasilitas bersama dapat diakses terbuka.
                             </p>
                         </div>
 
@@ -570,7 +543,6 @@ const LandingPage = () => {
                         </div>
 
                         <nav className="gs-footer-links" aria-label="Tautan layanan">
-                            <Link to="/angsuran">Angsuran</Link>
                             <Link to="/internet">Internet</Link>
                             <Link to="/musholla">Musholla</Link>
                             <Link to="/donasi-santri">Donasi Santri</Link>

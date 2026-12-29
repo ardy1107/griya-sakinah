@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useCommunity } from '../contexts/CommunityContext';
 import {
     Megaphone, Calendar, Shovel, Gift, Heart, ChevronRight,
-    Pin, Clock, Users, ArrowLeft, Moon, Sun, Shield
+    Pin, Moon, Sun
 } from 'lucide-react';
 import './CommunityHub.css';
 
@@ -17,13 +17,19 @@ const formatRupiah = (value) => {
 };
 
 const CommunityHub = () => {
-    const { announcements, takjilSchedule, kerjaBakti, arisan, peduli } = useCommunity();
-    const [theme, setTheme] = useState('dark');
+    const { announcements, kerjaBakti, arisan, peduli } = useCommunity();
+    const [theme, setTheme] = useState(() => {
+        const saved = localStorage.getItem('theme');
+        return saved === 'light' ? 'light' : 'dark';
+    });
+
+    useEffect(() => {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+    }, [theme]);
 
     const toggleTheme = () => {
-        const newTheme = theme === 'dark' ? 'light' : 'dark';
-        setTheme(newTheme);
-        document.documentElement.setAttribute('data-theme', newTheme);
+        setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
     };
 
     const pinnedAnnouncements = announcements.filter(a => a.pinned).slice(0, 2);
@@ -33,31 +39,22 @@ const CommunityHub = () => {
 
     const featureCards = [
         {
+            id: 'takjil',
+            title: 'Jadwal Donatur Takjil',
+            description: 'Jadwal donasi takjil Ramadhan terhubung database',
+            icon: Calendar,
+            color: 'teal',
+            link: '/komunitas/takjil',
+            stat: 'Data Live Musholla'
+        },
+        {
             id: 'pengumuman',
             title: 'Pengumuman Warga',
-            description: 'Info terkini dari pengurus RT/RW',
+            description: 'Info terkini dari pengurus perumahan',
             icon: Megaphone,
             color: 'blue',
             link: '/komunitas/pengumuman',
-            stat: `${announcements.length} pengumuman`
-        },
-        {
-            id: 'takjil',
-            title: 'Jadwal Donatur Takjil',
-            description: 'Jadwal donasi takjil Ramadhan',
-            icon: Calendar,
-            color: 'purple',
-            link: '/komunitas/takjil',
-            stat: `${takjilSchedule.schedule.filter(s => s.status === 'confirmed').length} terkonfirmasi`
-        },
-        {
-            id: 'takjil-admin',
-            title: 'Admin Takjil',
-            description: 'Kelola & tracker donasi takjil',
-            icon: Shield,
-            color: 'teal',
-            link: '/komunitas/takjil/admin',
-            stat: 'Edit & Tracking'
+            stat: announcements.length > 0 ? `${announcements.length} pengumuman` : 'Belum ada pengumuman'
         },
         {
             id: 'kerja-bakti',
@@ -66,25 +63,25 @@ const CommunityHub = () => {
             icon: Shovel,
             color: 'amber',
             link: '/komunitas/kerja-bakti',
-            stat: `${upcomingKerjaBakti.length} jadwal aktif`
+            stat: upcomingKerjaBakti.length > 0 ? `${upcomingKerjaBakti.length} jadwal aktif` : 'Belum ada jadwal aktif'
         },
         {
             id: 'arisan',
             title: 'Arisan Warga',
-            description: 'Arisan bulanan dengan sistem spin',
+            description: 'Arisan bulanan warga Griya Sakinah',
             icon: Gift,
             color: 'emerald',
             link: '/komunitas/arisan',
-            stat: `${eligibleArisan} peserta eligible`
+            stat: eligibleArisan > 0 ? `${eligibleArisan} peserta eligible` : 'Belum ada data peserta'
         },
         {
             id: 'peduli',
             title: 'Griya Sakinah Peduli',
-            description: 'Dana kepedulian untuk warga',
+            description: 'Program kepedulian sosial untuk warga',
             icon: Heart,
             color: 'rose',
             link: '/komunitas/peduli',
-            stat: `${activePeduliCases.length} kasus aktif`
+            stat: activePeduliCases.length > 0 ? `${activePeduliCases.length} program aktif` : 'Belum ada program aktif'
         }
     ];
 
@@ -94,33 +91,40 @@ const CommunityHub = () => {
             <header className="hub-header">
                 <div className="header-left">
                     <Link to="/" className="portal-return-btn">
-                        ← Kembali ke Portal Griya Sakinah
+                        Portal Griya Sakinah
                     </Link>
                 </div>
                 <div className="header-center">
                     <h1>Komunitas Griya Sakinah</h1>
                     <p>Pusat informasi dan kegiatan warga</p>
                 </div>
-                <button className="theme-toggle" onClick={toggleTheme}>
-                    {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+                <button
+                    type="button"
+                    className="theme-toggle"
+                    onClick={toggleTheme}
+                    aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+                >
+                    {theme === 'dark' ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
                 </button>
             </header>
 
-            {/* Quick Stats */}
-            <div className="quick-stats">
-                <div className="stat-item">
-                    <span className="stat-value">{arisan.members.length}</span>
-                    <span className="stat-label">Anggota Arisan</span>
+            {/* Quick Stats (hidden when no live records yet) */}
+            {(arisan.members.length > 0 || peduli.totalDonations > 0 || kerjaBakti.length > 0) && (
+                <div className="quick-stats">
+                    <div className="stat-item">
+                        <span className="stat-value">{arisan.members.length}</span>
+                        <span className="stat-label">Anggota Arisan</span>
+                    </div>
+                    <div className="stat-item">
+                        <span className="stat-value">{formatRupiah(peduli.totalDonations)}</span>
+                        <span className="stat-label">Total Donasi Peduli</span>
+                    </div>
+                    <div className="stat-item">
+                        <span className="stat-value">{kerjaBakti.length}</span>
+                        <span className="stat-label">Kerja Bakti</span>
+                    </div>
                 </div>
-                <div className="stat-item">
-                    <span className="stat-value">{formatRupiah(peduli.totalDonations)}</span>
-                    <span className="stat-label">Total Donasi Peduli</span>
-                </div>
-                <div className="stat-item">
-                    <span className="stat-value">{kerjaBakti.length}</span>
-                    <span className="stat-label">Kerja Bakti</span>
-                </div>
-            </div>
+            )}
 
             {/* Feature Cards */}
             <section className="feature-section">
@@ -167,7 +171,7 @@ const CommunityHub = () => {
                     <h2><Heart size={18} /> Butuh Bantuan</h2>
                     <div className="peduli-cards">
                         {activePeduliCases.slice(0, 2).map(c => (
-                            <Link key={c.id} to={`/komunitas/peduli/${c.id}`} className="peduli-card">
+                            <Link key={c.id} to="/komunitas/peduli" className="peduli-card">
                                 <h3>{c.title}</h3>
                                 <p>{c.description}</p>
                                 <div className="progress-bar">

@@ -1,9 +1,7 @@
 /**
- * MUSHOLLA AS-SAKINAH - PREMIUM DESIGN SYSTEM
- * Ultra-premium glassmorphism dengan Islamic aesthetics
+ * MUSHOLLA AS-SAKINAH - DESIGN SYSTEM
+ * Harmonized with Portal Griya Sakinah (gs-theme.css)
  */
-
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
 
 /* ============================================
    CSS VARIABLES - iOS PREMIUM DARK SLATE PALETTE
@@ -93,39 +91,14 @@ html {
 }
 
 body {
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: var(--bg-gradient-main);
-    background-attachment: fixed;
-    color: var(--text-primary);
+    font-family: var(--gs-font-sans, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif);
+    background: var(--gs-bg, var(--bg-gradient-main));
+    color: var(--gs-ink, var(--text-primary));
     min-height: 100vh;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
-}
-
-body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background: var(--bg-gradient-radial);
-    pointer-events: none;
-    z-index: -1;
-}
-
-/* Animated Background Orbs */
-body::after {
-    content: '';
-    position: fixed;
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(circle, rgba(59, 130, 246, 0.04) 0%, transparent 70%);
-    top: -200px;
-    right: -200px;
-    border-radius: 50%;
-    animation: float 20s ease-in-out infinite;
-    pointer-events: none;
-    z-index: -1;
+    overflow-x: clip;
 }
 
 @keyframes float {

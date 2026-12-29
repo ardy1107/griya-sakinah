@@ -1,34 +1,53 @@
-// Block Selector Page - Premium with PIN Protection
+// Block Selector Page - Warm Architectural Theme with Server-First PIN Verification
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Wifi, ArrowRight, Lock, X, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+    Wifi,
+    ArrowRight,
+    ArrowLeft,
+    Lock,
+    X,
+    ShieldCheck,
+    AlertCircle,
+    Sun,
+    Moon,
+    KeyRound
+} from 'lucide-react'
 import { supabase } from '../config/supabase'
+import { useTheme } from '../context/ThemeContext'
+import './BlockSelector.css'
 
-const PIN_STORAGE_KEY = 'griya_internet_pin'
+const PIN_UNLOCKED_KEY = (blockId) => `griya_internet_unlocked_${blockId}`
 
-// Get saved PINs from localStorage
-function getSavedPins() {
-    try {
-        return JSON.parse(localStorage.getItem(PIN_STORAGE_KEY) || '{}')
-    } catch { return {} }
+function markBlockUnlocked(blockId) {
+    sessionStorage.setItem(PIN_UNLOCKED_KEY(blockId), 'true')
 }
 
-function savePinForBlock(blockId, pin) {
-    const saved = getSavedPins()
-    saved[blockId] = pin
-    localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(saved))
+function isBlockUnlocked(blockId) {
+    return sessionStorage.getItem(PIN_UNLOCKED_KEY(blockId)) === 'true'
 }
 
-function hasSavedPin(blockId) {
-    return !!getSavedPins()[blockId]
-}
-
-function getSavedPin(blockId) {
-    return getSavedPins()[blockId] || ''
-}
+const BLOCKS = [
+    {
+        id: 'A',
+        label: 'Blok A',
+        subtitle: 'Transparansi iuran & kas internet warga Blok A',
+        path: '/blok-a/internet'
+    },
+    {
+        id: 'B',
+        label: 'Blok B',
+        subtitle: 'Transparansi iuran & kas internet warga Blok B',
+        path: '/blok-b/internet'
+    }
+]
 
 export default function BlockSelector() {
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const { theme, toggleTheme } = useTheme()
+    const isDark = theme === 'dark'
+
     const [showPinModal, setShowPinModal] = useState(false)
     const [selectedBlock, setSelectedBlock] = useState(null)
     const [pin, setPin] = useState(['', '', '', ''])
@@ -36,89 +55,87 @@ export default function BlockSelector() {
     const [loading, setLoading] = useState(false)
     const [showSuccess, setShowSuccess] = useState(false)
     const inputRefs = useRef([])
+    const autoOpenedRef = useRef(false)
 
-    const blocks = [
-        {
-            id: 'A',
-            label: 'Blok A',
-            subtitle: 'Perumahan Griya Sakinah',
-            emoji: '🏠',
-            color: '#3b82f6',
-            gradient: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-            path: '/blok-a/internet'
-        },
-        {
-            id: 'B',
-            label: 'Blok B',
-            subtitle: 'Perumahan Griya Sakinah',
-            emoji: '🏡',
-            color: '#10b981',
-            gradient: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-            path: '/blok-b/internet'
+    // Auto-open PIN modal when redirected from guarded /blok-a or /blok-b route
+    useEffect(() => {
+        if (autoOpenedRef.current) return
+        const requested = String(searchParams.get('block') || '').toUpperCase()
+        const target = BLOCKS.find((b) => b.id === requested)
+        if (target) {
+            autoOpenedRef.current = true
+            setSelectedBlock(target)
+            setPin(['', '', '', ''])
+            setError('')
+            setShowPinModal(true)
+            setTimeout(() => inputRefs.current[0]?.focus(), 100)
         }
-    ]
+    }, [searchParams])
 
-    const handleBlockClick = async (block) => {
-        // Check if PIN is already saved in localStorage
-        if (hasSavedPin(block.id)) {
-            // Verify saved PIN is still valid
-            setLoading(true)
-            try {
-                const savedPin = getSavedPin(block.id)
-                const isValid = await verifyPin(block.id, savedPin)
-                if (isValid) {
-                    navigate(block.path)
-                    return
-                }
-                // PIN no longer valid, clear it and ask again
-                const saved = getSavedPins()
-                delete saved[block.id]
-                localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(saved))
-            } catch {
-                // Network error, try anyway with saved PIN
-            } finally {
-                setLoading(false)
+    // Close modal with Escape
+    useEffect(() => {
+        if (!showPinModal || loading) return undefined
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setShowPinModal(false)
             }
         }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+    }, [showPinModal, loading])
 
-        // Show PIN modal
+    const handleBlockClick = (block) => {
+        if (isBlockUnlocked(block.id)) {
+            navigate(block.path)
+            return
+        }
+
         setSelectedBlock(block)
         setPin(['', '', '', ''])
         setError('')
+        setShowSuccess(false)
         setShowPinModal(true)
-
-        // Focus first input after render
         setTimeout(() => inputRefs.current[0]?.focus(), 100)
     }
 
-    // Default PINs (fallback if DB table not yet created)
-    const DEFAULT_PINS = { A: '1111', B: '0000' }
-
     const verifyPin = async (blockId, pinCode) => {
-        // Try Supabase first
-        if (supabase) {
-            try {
-                const key = `pin_blok_${blockId.toLowerCase()}`
-                const { data, error } = await supabase
-                    .from('internet_settings')
-                    .select('value')
-                    .eq('key', key)
-                    .single()
+        if (!supabase) return false
 
-                if (!error && data) {
-                    return data.value === pinCode
-                }
-            } catch (err) {
-                console.warn('PIN table not found, using default PINs')
+        // Prefer server-side hashed RPC verification (sql/internet_pin_security_hardening.sql)
+        try {
+            const { data: rpcResult, error: rpcError } = await supabase.rpc('verify_internet_pin', {
+                input_block: blockId,
+                input_pin: pinCode
+            })
+
+            if (!rpcError && rpcResult && typeof rpcResult.valid === 'boolean') {
+                return rpcResult.valid
             }
+        } catch {
+            // RPC not installed yet, fall back to table lookup below
         }
 
-        // Fallback to hardcoded defaults
-        return DEFAULT_PINS[blockId] === pinCode
+        // Legacy fallback while migration sql/internet_pin_security_hardening.sql has not been executed
+        try {
+            const key = `pin_blok_${blockId.toLowerCase()}`
+            const { data, error: queryError } = await supabase
+                .from('internet_settings')
+                .select('value')
+                .eq('key', key)
+                .single()
+
+            if (!queryError && data) {
+                return data.value === pinCode
+            }
+        } catch {
+            return false
+        }
+
+        return false
     }
 
-    const handlePinSubmit = async () => {
-        const pinCode = pin.join('')
+    const verifyAndNavigate = async (pinCode) => {
+        if (!selectedBlock) return
         if (pinCode.length < 4) {
             setError('Masukkan 4 digit kode akses')
             return
@@ -130,59 +147,11 @@ export default function BlockSelector() {
         try {
             const isValid = await verifyPin(selectedBlock.id, pinCode)
             if (isValid) {
-                savePinForBlock(selectedBlock.id, pinCode)
+                markBlockUnlocked(selectedBlock.id)
                 setShowSuccess(true)
                 setTimeout(() => {
                     navigate(selectedBlock.path)
-                }, 800)
-            } else {
-                setError('Kode akses salah')
-                setPin(['', '', '', ''])
-                setTimeout(() => inputRefs.current[0]?.focus(), 100)
-            }
-        } catch (err) {
-            setError('Gagal verifikasi. Coba lagi.')
-        } finally {
-            setLoading(false)
-        }
-    }
-
-    const handlePinInput = (index, value) => {
-        // Only allow numbers
-        if (value && !/^\d$/.test(value)) return
-
-        const newPin = [...pin]
-        newPin[index] = value
-        setPin(newPin)
-        setError('')
-
-        // Auto-focus next input
-        if (value && index < 3) {
-            inputRefs.current[index + 1]?.focus()
-        }
-
-        // Auto-submit when all 4 digits entered
-        if (value && index === 3 && newPin.every(d => d !== '')) {
-            setTimeout(() => {
-                const pinCode = newPin.join('')
-                if (pinCode.length === 4) {
-                    handlePinSubmitDirect(newPin)
-                }
-            }, 150)
-        }
-    }
-
-    const handlePinSubmitDirect = async (pinArr) => {
-        const pinCode = pinArr.join('')
-        setLoading(true)
-        setError('')
-
-        try {
-            const isValid = await verifyPin(selectedBlock.id, pinCode)
-            if (isValid) {
-                savePinForBlock(selectedBlock.id, pinCode)
-                setShowSuccess(true)
-                setTimeout(() => navigate(selectedBlock.path), 800)
+                }, 650)
             } else {
                 setError('Kode akses salah')
                 setPin(['', '', '', ''])
@@ -192,6 +161,27 @@ export default function BlockSelector() {
             setError('Gagal verifikasi. Coba lagi.')
         } finally {
             setLoading(false)
+        }
+    }
+
+    const handlePinSubmit = () => verifyAndNavigate(pin.join(''))
+
+    const handlePinInput = (index, value) => {
+        if (value && !/^\d$/.test(value)) return
+
+        const newPin = [...pin]
+        newPin[index] = value
+        setPin(newPin)
+        setError('')
+
+        if (value && index < 3) {
+            inputRefs.current[index + 1]?.focus()
+        }
+
+        if (value && index === 3 && newPin.every((d) => d !== '')) {
+            setTimeout(() => {
+                verifyAndNavigate(newPin.join(''))
+            }, 120)
         }
     }
 
@@ -207,169 +197,185 @@ export default function BlockSelector() {
     const handlePaste = (e) => {
         e.preventDefault()
         const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4)
-        if (pasted.length > 0) {
-            const newPin = ['', '', '', '']
-            pasted.split('').forEach((char, i) => { newPin[i] = char })
-            setPin(newPin)
-            if (pasted.length === 4) {
-                setTimeout(() => handlePinSubmitDirect(newPin), 150)
-            } else {
-                inputRefs.current[pasted.length]?.focus()
-            }
+        if (!pasted) return
+        const newPin = ['', '', '', '']
+        pasted.split('').forEach((char, i) => {
+            newPin[i] = char
+        })
+        setPin(newPin)
+        if (pasted.length === 4) {
+            setTimeout(() => verifyAndNavigate(pasted), 120)
+        } else {
+            inputRefs.current[pasted.length]?.focus()
         }
     }
 
     return (
-        <div className="block-selector-page">
-            {/* Background decorations */}
-            <div className="block-selector-bg">
-                <div className="block-selector-orb block-selector-orb-1" />
-                <div className="block-selector-orb block-selector-orb-2" />
-                <div className="block-selector-orb block-selector-orb-3" />
-            </div>
+        <div className="gs-inet-selector">
+            <header className="gs-inet-topbar">
+                <div className="gs-inet-topbar-inner">
+                    <Link to="/" className="gs-inet-back">
+                        <ArrowLeft size={16} aria-hidden="true" />
+                        <span>Portal Griya Sakinah</span>
+                    </Link>
 
-            <div className="block-selector-container">
-                {/* Header */}
-                <div className="block-selector-header">
-                    <div className="block-selector-logo">
-                        <Wifi size={28} />
+                    <button
+                        type="button"
+                        className="gs-inet-theme-btn"
+                        onClick={toggleTheme}
+                        aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+                    >
+                        {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+                        <span>{isDark ? 'Terang' : 'Gelap'}</span>
+                    </button>
+                </div>
+            </header>
+
+            <main className="gs-inet-body">
+                <div className="gs-inet-header">
+                    <div className="gs-inet-emblem">
+                        <Wifi size={26} aria-hidden="true" />
                     </div>
-                    <h1 className="block-selector-title">Internet Sakinah</h1>
-                    <p className="block-selector-subtitle">
-                        Pilih blok perumahan Anda untuk melihat dashboard transparansi keuangan internet
+                    <span className="gs-inet-kicker">Transparansi Koneksi Warga</span>
+                    <h1 className="gs-inet-title">Internet Sakinah</h1>
+                    <p className="gs-inet-subtitle">
+                        Pilih blok perumahan Anda untuk melihat status iuran, laporan kas, dan riwayat pembayaran internet.
                     </p>
                 </div>
 
-                {/* Block Cards */}
-                <div className="block-selector-grid">
-                    {blocks.map(block => (
-                        <button
-                            key={block.id}
-                            className="block-selector-card"
-                            onClick={() => handleBlockClick(block)}
-                            disabled={loading}
-                            style={{ '--block-color': block.color }}
-                        >
-                            <div className="block-selector-card-header" style={{ background: block.gradient }}>
-                                <div className="block-selector-card-emoji">{block.emoji}</div>
-                                <span className="block-selector-card-id">{block.label}</span>
-                            </div>
-                            <div className="block-selector-card-body">
-                                <p className="block-selector-card-subtitle">{block.subtitle}</p>
-                                <div className="block-selector-card-action">
-                                    <div className="block-selector-card-action-left">
-                                        <Lock size={14} />
-                                        <span>Masuk Dashboard</span>
-                                    </div>
-                                    <ArrowRight size={16} />
+                <div className="gs-inet-grid">
+                    {BLOCKS.map((block) => {
+                        const unlocked = isBlockUnlocked(block.id)
+                        return (
+                            <button
+                                key={block.id}
+                                type="button"
+                                className={`gs-inet-card is-${block.id.toLowerCase()}`}
+                                onClick={() => handleBlockClick(block)}
+                                disabled={loading}
+                            >
+                                <div className="gs-inet-card-top">
+                                    <div className="gs-inet-badge" aria-hidden="true">{block.id}</div>
+                                    {unlocked && (
+                                        <span className="gs-inet-unlocked">
+                                            <ShieldCheck size={13} aria-hidden="true" />
+                                            <span>Terbuka</span>
+                                        </span>
+                                    )}
                                 </div>
-                            </div>
-                            {hasSavedPin(block.id) && (
-                                <div className="block-selector-card-saved">
-                                    <ShieldCheck size={12} />
-                                    <span>Tersimpan</span>
+
+                                <div className="gs-inet-card-info">
+                                    <h2>{block.label}</h2>
+                                    <p>{block.subtitle}</p>
                                 </div>
-                            )}
-                        </button>
-                    ))}
+
+                                <div className="gs-inet-card-cta">
+                                    <span className="gs-inet-card-cta-left">
+                                        <Lock size={14} aria-hidden="true" />
+                                        <span>{unlocked ? 'Buka Dashboard' : 'Masukkan Kode Akses'}</span>
+                                    </span>
+                                    <ArrowRight size={16} aria-hidden="true" />
+                                </div>
+                            </button>
+                        )
+                    })}
                 </div>
 
-                {/* Admin link */}
-                <div className="block-selector-footer">
+                <div className="gs-inet-footer">
                     <button
-                        className="block-selector-admin-link"
-                        onClick={() => navigate('/internet/admin/login')}
+                        type="button"
+                        className="gs-inet-admin-btn"
+                        onClick={() => navigate('/admin')}
                     >
-                        🔐 Login Admin
+                        <KeyRound size={15} aria-hidden="true" />
+                        <span>Login Pengurus</span>
                     </button>
                 </div>
-            </div>
+            </main>
 
-            {/* PIN Modal */}
             {showPinModal && (
-                <div className="pin-modal-overlay" onClick={() => !loading && setShowPinModal(false)}>
-                    <div
-                        className={`pin-modal ${showSuccess ? 'pin-modal-success' : ''}`}
-                        onClick={e => e.stopPropagation()}
-                    >
-                        {/* Close button */}
+                <div
+                    className="gs-pin-overlay"
+                    onClick={() => !loading && setShowPinModal(false)}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="pin-modal-heading"
+                >
+                    <div className="gs-pin-modal" onClick={(e) => e.stopPropagation()}>
                         <button
-                            className="pin-modal-close"
+                            type="button"
+                            className="gs-pin-close"
                             onClick={() => setShowPinModal(false)}
                             disabled={loading}
+                            aria-label="Tutup dialog kode akses"
                         >
-                            <X size={18} />
+                            <X size={18} aria-hidden="true" />
                         </button>
 
                         {showSuccess ? (
-                            <div className="pin-modal-success-content">
-                                <div className="pin-modal-success-icon">
-                                    <ShieldCheck size={40} />
+                            <div className="gs-pin-success">
+                                <div className="gs-pin-success-icon">
+                                    <ShieldCheck size={34} aria-hidden="true" />
                                 </div>
-                                <h3>Akses Diberikan!</h3>
-                                <p>Mengalihkan ke Dashboard {selectedBlock?.label}...</p>
+                                <h3>Akses Diberikan</h3>
+                                <p>Membuka Dashboard {selectedBlock?.label}...</p>
                             </div>
                         ) : (
                             <>
-                                {/* Header */}
-                                <div className="pin-modal-header">
-                                    <div
-                                        className="pin-modal-badge"
-                                        style={{ background: selectedBlock?.gradient }}
-                                    >
-                                        <Lock size={20} />
+                                <div className="gs-pin-header">
+                                    <div className="gs-pin-badge">
+                                        <Lock size={20} aria-hidden="true" />
                                     </div>
-                                    <h3 className="pin-modal-title">Kode Akses {selectedBlock?.label}</h3>
-                                    <p className="pin-modal-desc">
-                                        Masukkan 4 digit kode akses untuk melihat dashboard
-                                    </p>
+                                    <h3 id="pin-modal-heading">Kode Akses {selectedBlock?.label}</h3>
+                                    <p>Masukkan 4 digit kode akses warga untuk melanjutkan.</p>
                                 </div>
 
-                                {/* PIN Input */}
-                                <div className="pin-input-group" onPaste={handlePaste}>
+                                <div className="gs-pin-inputs" onPaste={handlePaste}>
                                     {pin.map((digit, i) => (
                                         <input
                                             key={i}
-                                            ref={el => inputRefs.current[i] = el}
+                                            ref={(el) => {
+                                                inputRefs.current[i] = el
+                                            }}
                                             type="tel"
                                             inputMode="numeric"
                                             maxLength={1}
-                                            className={`pin-input ${error ? 'pin-input-error' : ''} ${digit ? 'pin-input-filled' : ''}`}
+                                            aria-label={`Digit kode akses ${i + 1}`}
+                                            className={`gs-pin-box ${error ? 'is-error' : ''}`}
                                             value={digit}
-                                            onChange={e => handlePinInput(i, e.target.value)}
-                                            onKeyDown={e => handleKeyDown(i, e)}
+                                            onChange={(e) => handlePinInput(i, e.target.value)}
+                                            onKeyDown={(e) => handleKeyDown(i, e)}
                                             disabled={loading}
                                             autoComplete="off"
                                         />
                                     ))}
                                 </div>
 
-                                {/* Error */}
                                 {error && (
-                                    <div className="pin-modal-error">
-                                        <span>⚠️ {error}</span>
+                                    <div className="gs-pin-error" role="alert">
+                                        <AlertCircle size={15} aria-hidden="true" />
+                                        <span>{error}</span>
                                     </div>
                                 )}
 
-                                {/* Submit */}
                                 <button
-                                    className="pin-modal-submit"
+                                    type="button"
+                                    className="gs-pin-submit"
                                     onClick={handlePinSubmit}
-                                    disabled={loading || pin.some(d => !d)}
-                                    style={{ background: selectedBlock?.gradient }}
+                                    disabled={loading || pin.some((d) => !d)}
                                 >
                                     {loading ? (
-                                        <span className="pin-modal-loading">Memverifikasi...</span>
+                                        <span>Memverifikasi...</span>
                                     ) : (
                                         <>
-                                            <ShieldCheck size={16} />
-                                            <span>Verifikasi</span>
+                                            <ShieldCheck size={16} aria-hidden="true" />
+                                            <span>Verifikasi Kode</span>
                                         </>
                                     )}
                                 </button>
 
-                                <p className="pin-modal-hint">
-                                    Hubungi admin blok Anda jika belum memiliki kode akses
+                                <p className="gs-pin-hint">
+                                    Hubungi pengurus blok jika belum memiliki kode akses.
                                 </p>
                             </>
                         )}

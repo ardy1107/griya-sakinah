@@ -28,19 +28,10 @@ import { createFuzzySearch } from '../../lib/smartSearch';
 import './DirektoriWarga.css';
 
 const ADMIN_PASSWORD = 'direktori2026';
-const STORAGE_KEY = 'griya_direktori_warga';
+const STORAGE_KEY = 'griya_direktori_warga_v2';
 
-// Default residents data
-const DEFAULT_RESIDENTS = [
-    { id: '1', name: 'Pak Ahmad', blok: 'A-01', phone: '081234567890', role: 'Ketua RT' },
-    { id: '2', name: 'Bu Siti', blok: 'A-02', phone: '081234567891', role: 'Warga' },
-    { id: '3', name: 'Pak Budi', blok: 'B-01', phone: '081234567892', role: 'Ketua RW' },
-    { id: '4', name: 'Bu Ani', blok: 'B-02', phone: '081234567893', role: 'Warga' },
-    { id: '5', name: 'Pak Joko', blok: 'C-01', phone: '081234567894', role: 'Warga' },
-    { id: '6', name: 'Bu Dewi', blok: 'C-02', phone: '081234567895', role: 'Bendahara' },
-    { id: '7', name: 'Pak Eko', blok: 'D-01', phone: '081234567896', role: 'Warga' },
-    { id: '8', name: 'Bu Ratna', blok: 'D-02', phone: '081234567897', role: 'Sekretaris' },
-];
+// No hardcoded dummy resident contacts (prevents displaying fake names/phones or fake blocks C/D)
+const DEFAULT_RESIDENTS = [];
 
 const DirektoriWarga = () => {
     // Auth

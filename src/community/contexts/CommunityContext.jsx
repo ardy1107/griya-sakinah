@@ -2,119 +2,38 @@ import { createContext, useContext, useState, useEffect } from 'react';
 
 const CommunityContext = createContext(null);
 
-// LocalStorage keys
+// LocalStorage keys (v2: clean slate without legacy sample/dummy records)
 const STORAGE_KEYS = {
-    ANNOUNCEMENTS: 'griya_announcements',
-    TAKJIL_SCHEDULE: 'griya_takjil_schedule',
-    KERJA_BAKTI: 'griya_kerja_bakti',
-    ARISAN: 'griya_arisan',
-    PEDULI: 'griya_peduli'
+    ANNOUNCEMENTS: 'griya_announcements_v2',
+    TAKJIL_SCHEDULE: 'griya_takjil_schedule_v2',
+    KERJA_BAKTI: 'griya_kerja_bakti_v2',
+    ARISAN: 'griya_arisan_v2',
+    PEDULI: 'griya_peduli_v2'
 };
 
-// Default data
-const DEFAULT_ANNOUNCEMENTS = [
-    {
-        id: 'ann-001',
-        title: 'Selamat Tahun Baru 2026!',
-        content: 'Pengurus RT/RW Griya Sakinah mengucapkan Selamat Tahun Baru 2026. Semoga tahun ini membawa keberkahan untuk kita semua.',
-        type: 'info',
-        priority: 'normal',
-        createdAt: '2026-01-01T00:00:00',
-        createdBy: 'Super Admin',
-        pinned: true
-    },
-    {
-        id: 'ann-002',
-        title: 'Jadwal Iuran Internet Januari 2026',
-        content: 'Pengingat untuk warga yang berlangganan Internet Sakinah, iuran bulan Januari sudah bisa dibayarkan. Terima kasih.',
-        type: 'reminder',
-        priority: 'high',
-        createdAt: '2026-01-02T08:00:00',
-        createdBy: 'Admin Internet',
-        pinned: false
-    }
-];
+// Honest empty defaults (no fabricated resident names, fake blocks C/D, or fake medical cases)
+const DEFAULT_ANNOUNCEMENTS = [];
 
 const DEFAULT_TAKJIL = {
     year: 2026,
-    schedule: [
-        { date: '2026-03-01', donatur: 'Pak Ahmad (Blok A1)', menu: 'Kolak & Gorengan', status: 'confirmed' },
-        { date: '2026-03-02', donatur: 'Bu Siti (Blok A2)', menu: 'Es Buah & Kurma', status: 'confirmed' },
-        { date: '2026-03-03', donatur: 'Pak Budi (Blok B1)', menu: 'Bubur Sumsum', status: 'pending' },
-        { date: '2026-03-04', donatur: '', menu: '', status: 'available' },
-        { date: '2026-03-05', donatur: '', menu: '', status: 'available' },
-    ]
+    schedule: []
 };
 
-const DEFAULT_KERJA_BAKTI = [
-    {
-        id: 'kb-001',
-        title: 'Kerja Bakti Bulanan',
-        description: 'Bersih-bersih lingkungan dan saluran air',
-        date: '2026-01-05',
-        time: '07:00 - 10:00',
-        location: 'Seluruh area Griya Sakinah',
-        coordinator: 'Pak RT',
-        status: 'upcoming',
-        participants: []
-    },
-    {
-        id: 'kb-002',
-        title: 'Pengecatan Musholla',
-        description: 'Pengecatan ulang bagian luar musholla',
-        date: '2026-01-12',
-        time: '08:00 - 12:00',
-        location: 'Musholla As-Sakinah',
-        coordinator: 'Pak Haji',
-        status: 'upcoming',
-        participants: []
-    }
-];
+const DEFAULT_KERJA_BAKTI = [];
 
 const DEFAULT_ARISAN = {
     name: 'Arisan Warga Griya Sakinah',
     amount: 100000,
     period: 'monthly',
-    nextDraw: '2026-01-15',
-    members: [
-        { id: 'm1', name: 'Pak Ahmad', blok: 'A1', status: 'active', hasWon: false },
-        { id: 'm2', name: 'Bu Siti', blok: 'A2', status: 'active', hasWon: false },
-        { id: 'm3', name: 'Pak Budi', blok: 'B1', status: 'active', hasWon: true, wonDate: '2025-12-15' },
-        { id: 'm4', name: 'Bu Ani', blok: 'B2', status: 'active', hasWon: false },
-        { id: 'm5', name: 'Pak Joko', blok: 'C1', status: 'active', hasWon: false },
-        { id: 'm6', name: 'Bu Dewi', blok: 'C2', status: 'active', hasWon: false },
-        { id: 'm7', name: 'Pak Eko', blok: 'D1', status: 'active', hasWon: true, wonDate: '2025-11-15' },
-        { id: 'm8', name: 'Bu Ratna', blok: 'D2', status: 'active', hasWon: false },
-    ],
-    history: [
-        { date: '2025-12-15', winner: 'Pak Budi', blok: 'B1' },
-        { date: '2025-11-15', winner: 'Pak Eko', blok: 'D1' },
-    ]
+    nextDraw: '',
+    members: [],
+    history: []
 };
 
 const DEFAULT_PEDULI = {
-    cases: [
-        {
-            id: 'case-001',
-            title: 'Bantuan Biaya Operasi Pak Hasan',
-            description: 'Pak Hasan (Blok C3) membutuhkan bantuan biaya operasi usus buntu.',
-            beneficiary: 'Pak Hasan',
-            blok: 'C3',
-            targetAmount: 5000000,
-            collectedAmount: 3500000,
-            status: 'active',
-            createdAt: '2025-12-20T10:00:00',
-            createdBy: 'Pak RT',
-            donations: [
-                { id: 'd1', donor: 'Pak Ahmad', amount: 500000, date: '2025-12-21', anonymous: false },
-                { id: 'd2', donor: 'Hamba Allah', amount: 1000000, date: '2025-12-22', anonymous: true },
-                { id: 'd3', donor: 'Bu Siti', amount: 500000, date: '2025-12-23', anonymous: false },
-                { id: 'd4', donor: 'Pak Budi', amount: 1500000, date: '2025-12-24', anonymous: false },
-            ]
-        }
-    ],
-    totalDonations: 3500000,
-    totalCases: 1,
+    cases: [],
+    totalDonations: 0,
+    totalCases: 0,
     completedCases: 0
 };
 

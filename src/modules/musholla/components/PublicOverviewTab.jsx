@@ -1,11 +1,12 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
     PieChart, Pie, Cell, ResponsiveContainer
 } from 'recharts';
 import {
     Wallet, TrendingUp, TrendingDown, Users, Search, RotateCcw,
-    ArrowUpRight, Package, Hammer, Building2, FileSpreadsheet, Image as ImageIcon
+    ArrowUpRight, Package, Hammer, Building2, FileSpreadsheet, Image as ImageIcon, Calendar
 } from 'lucide-react';
 import { formatRupiah, calculatePercentage } from '../lib/utils';
 import { MONTHS_ID } from '../data/mushollaVerifiedData';
@@ -647,6 +648,61 @@ export default function PublicOverviewTab({
                             </div>
                         </div>
                     )}
+
+                    {/* Agenda & Program Ibadah Musholla */}
+                    <div style={cardStyle}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                            <Calendar size={16} color={theme.emerald} />
+                            <h3 style={{ fontSize: '14px', fontWeight: 700, color: theme.textPrimary, margin: 0 }}>
+                                Agenda &amp; Program Kegiatan Ibadah
+                            </h3>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                            <Link
+                                to="/komunitas/takjil"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '10px',
+                                    padding: '12px 14px',
+                                    borderRadius: '10px',
+                                    border: `1px solid ${theme.cardBorder}`,
+                                    background: darkMode ? 'rgba(16, 185, 129, 0.08)' : '#ecfdf5',
+                                    color: theme.textPrimary,
+                                    textDecoration: 'none'
+                                }}
+                            >
+                                <div>
+                                    <div style={{ fontSize: '13px', fontWeight: 700 }}>Jadwal Takjil Ramadhan</div>
+                                    <div style={{ fontSize: '12px', color: theme.textMuted }}>Daftar donatur &amp; giliran harian</div>
+                                </div>
+                                <ArrowUpRight size={16} color={theme.emerald} />
+                            </Link>
+
+                            <Link
+                                to="/donasi-santri"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '10px',
+                                    padding: '12px 14px',
+                                    borderRadius: '10px',
+                                    border: `1px solid ${theme.cardBorder}`,
+                                    background: darkMode ? 'rgba(245, 158, 11, 0.08)' : '#fffbeb',
+                                    color: theme.textPrimary,
+                                    textDecoration: 'none'
+                                }}
+                            >
+                                <div>
+                                    <div style={{ fontSize: '13px', fontWeight: 700 }}>Donasi Santri As-Sakinah</div>
+                                    <div style={{ fontSize: '12px', color: theme.textMuted }}>Program aktif 2027, QRIS &amp; WA</div>
+                                </div>
+                                <ArrowUpRight size={16} color="#F59E0B" />
+                            </Link>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

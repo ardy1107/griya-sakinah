@@ -1,18 +1,28 @@
 // Internet Module App - Sub-module of GRIYA SAKINAH
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { AuthProvider } from './hooks/useAuth.jsx'
+import { AuthProvider, useAuth } from './hooks/useAuth.jsx'
 import { ToastProvider } from './components/Toast'
 import { ThemeProvider } from './context/ThemeContext'
 import { BlockProvider } from './context/BlockContext'
 import DashboardBlokA from './pages/DashboardBlokA'
 import DashboardBlokB from './pages/DashboardBlokB'
 import BlockSelector from './pages/BlockSelector'
-import PublicDashboard from './pages/PublicDashboard'
-import AdminLogin from './pages/AdminLogin'
 import AdminPanel from './pages/AdminPanel'
 import CekStatus from './pages/CekStatus'
 import Agreement from './pages/Agreement'
 import './index.css'
+
+const hasBlockAccess = (blockId, isAdminUser) => {
+  if (isAdminUser) return true
+  if (sessionStorage.getItem(`griya_internet_unlocked_${blockId}`) === 'true') return true
+  try {
+    const adminSession = JSON.parse(sessionStorage.getItem('griya_admin_session') || 'null')
+    if (adminSession?.role) return true
+  } catch {
+    // Ignore malformed session data
+  }
+  return false
+}
 
 // Helper to get default redirect based on current path
 function DefaultRedirect() {
@@ -24,18 +34,21 @@ function DefaultRedirect() {
   return <Navigate to="/internet" replace />
 }
 
-// Smart Dashboard Router - renders block-specific page based on URL
+// Smart Dashboard Router - enforces block PIN guard on direct /blok-a & /blok-b URLs
 function SmartDashboard() {
   const location = useLocation()
+  const { user } = useAuth()
   const match = location.pathname.match(/\/blok-([ab])\/internet/i)
 
   if (match) {
     const block = match[1].toUpperCase()
+    if (!hasBlockAccess(block, Boolean(user))) {
+      return <Navigate to={`/internet?block=${block}`} replace />
+    }
     if (block === 'A') return <DashboardBlokA />
     if (block === 'B') return <DashboardBlokB />
   }
 
-  // No block specified → show block selector
   return <BlockSelector />
 }
 
