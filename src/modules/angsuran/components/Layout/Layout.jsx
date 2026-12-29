@@ -73,7 +73,9 @@ const NavTooltip = ({ text }) => {
 const Layout = () => {
     const { user, logout, isAdmin } = useAuth();
     const navigate = useNavigate();
-    const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [sidebarOpen, setSidebarOpen] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth > 768 : true
+    );
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const [darkMode, setDarkMode] = useState(() => {
         const saved = localStorage.getItem('theme');
@@ -101,8 +103,8 @@ const Layout = () => {
         {
             path: '/angsuran/admin/monitoring',
             icon: Activity,
-            label: 'Monitoring',
-            tooltip: 'Pantau status pembayaran setiap unit rumah',
+            label: 'Monitoring & Invoice',
+            tooltip: 'Pantau status pembayaran, filter lintas tahun, dan cetak kwitansi atau invoice',
             roles: ['admin', 'developer', 'superadmin']
         },
         {
@@ -117,7 +119,7 @@ const Layout = () => {
             icon: CreditCard,
             label: 'Riwayat Transaksi',
             tooltip: 'Lihat detail semua pembayaran yang sudah masuk',
-            roles: ['admin', 'developer', 'superadmin']
+            roles: ['admin', 'superadmin']
         },
         {
             path: '/angsuran/admin/units',
@@ -138,7 +140,7 @@ const Layout = () => {
             icon: Wallet,
             label: 'Pengeluaran',
             tooltip: 'Lihat dan kelola pengeluaran dana',
-            roles: ['admin', 'developer', 'superadmin']
+            roles: ['admin', 'superadmin']
         },
         {
             path: '/angsuran/admin/reports',
@@ -279,7 +281,7 @@ const Layout = () => {
                                 <div className="user-info">
                                     <span className="user-name">{user?.name}</span>
                                     <span className="user-role">
-                                        {user?.role === 'admin' ? 'Administrator' : user?.role === 'developer' ? 'Developer' : user?.role === 'superadmin' ? 'Super Admin' : 'User'}
+                                        {user?.role === 'admin' ? 'Administrator' : user?.role === 'developer' ? 'Pengurus Angsuran' : user?.role === 'superadmin' ? 'Super Admin' : 'User'}
                                     </span>
                                 </div>
                                 <ChevronDown size={16} className={userMenuOpen ? 'rotated' : ''} />

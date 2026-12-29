@@ -137,6 +137,7 @@ export const getPayments = async () => {
         category: p.category,
         amount: p.amount,
         installmentNo: p.installment_no,
+        paymentDate: p.payment_date || p.created_at,
         paymentMonthKey: p.payment_month_key,
         paymentMonthDisplay: p.payment_month_display,
         status: p.status,
@@ -165,6 +166,7 @@ export const getPaymentsByUnit = async (unitId) => {
         category: p.category,
         amount: p.amount,
         installmentNo: p.installment_no,
+        paymentDate: p.payment_date || p.created_at,
         paymentMonthKey: p.payment_month_key,
         paymentMonthDisplay: p.payment_month_display,
         status: p.status,
@@ -188,6 +190,7 @@ export const createPayment = async (paymentData) => {
             category: paymentData.category,
             amount: paymentData.amount,
             installment_no: paymentData.installmentNo,
+            payment_date: paymentData.paymentDate || new Date().toISOString().slice(0, 10),
             payment_month_key: paymentData.paymentMonthKey,
             payment_month_display: paymentData.paymentMonthDisplay,
             status: paymentData.status || 'completed',
@@ -205,6 +208,7 @@ export const createPayment = async (paymentData) => {
         category: data.category,
         amount: data.amount,
         installmentNo: data.installment_no,
+        paymentDate: data.payment_date || data.created_at,
         paymentMonthKey: data.payment_month_key,
         paymentMonthDisplay: data.payment_month_display,
         status: data.status,
@@ -657,6 +661,113 @@ export const deleteMaintenanceLog = async (id) => {
     const sb = ensureSupabase();
     const { error } = await sb.from('maintenance_logs').delete().eq('id', id);
     if (error) throw error;
+};
+
+// ============ MONTHLY FOLLOW-UP STATUSES ============
+const LOCAL_STATUS_FALLBACK_KEY = 'angsuran_monthly_statuses_local';
+
+const readLocalMonthlyStatuses = () => {
+    try {
+        const raw = localStorage.getItem(LOCAL_STATUS_FALLBACK_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch {
+        return [];
+    }
+};
+
+const writeLocalMonthlyStatuses = (rows) => {
+    try {
+        localStorage.setItem(LOCAL_STATUS_FALLBACK_KEY, JSON.stringify(rows));
+    } catch {
+        // Ignore storage quota errors
+    }
+};
+
+export const getMonthlyStatuses = async (year = null) => {
+    const sb = ensureSupabase();
+    let query = sb.from('monthly_statuses').select('*');
+    if (year && year !== 'all') {
+        query = query.eq('year', Number(year));
+    }
+
+    const { data, error } = await query;
+    if (error) {
+        // Graceful fallback if migration table hasn't been created yet
+        const localRows = readLocalMonthlyStatuses();
+        return {
+            rows: year && year !== 'all'
+                ? localRows.filter(r => Number(r.year) === Number(year))
+                : localRows,
+            tableReady: false
+        };
+    }
+
+    return {
+        rows: (data || []).map(r => ({
+            id: r.id,
+            unitId: r.unit_id,
+            year: r.year,
+            month: r.month, // 1..12
+            status: r.status,
+            notes: r.notes,
+            updatedBy: r.updated_by,
+            updatedAt: r.updated_at
+        })),
+        tableReady: true
+    };
+};
+
+export const upsertMonthlyStatus = async ({ unitId, year, month, status, notes = '', updatedBy = 'Pengurus' }) => {
+    const sb = ensureSupabase();
+    const payload = {
+        unit_id: unitId,
+        year: Number(year),
+        month: Number(month),
+        status,
+        notes,
+        updated_by: updatedBy,
+        updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await sb
+        .from('monthly_statuses')
+        .upsert(payload, { onConflict: 'unit_id,year,month' })
+        .select()
+        .single();
+
+    if (error) {
+        const current = readLocalMonthlyStatuses();
+        const filtered = current.filter(
+            r => !(r.unitId === unitId && Number(r.year) === Number(year) && Number(r.month) === Number(month))
+        );
+        const fallbackRow = {
+            id: `local-${unitId}-${year}-${month}`,
+            unitId,
+            year: Number(year),
+            month: Number(month),
+            status,
+            notes,
+            updatedBy,
+            updatedAt: payload.updated_at
+        };
+        filtered.push(fallbackRow);
+        writeLocalMonthlyStatuses(filtered);
+        return { row: fallbackRow, tableReady: false };
+    }
+
+    return {
+        row: {
+            id: data.id,
+            unitId: data.unit_id,
+            year: data.year,
+            month: data.month,
+            status: data.status,
+            notes: data.notes,
+            updatedBy: data.updated_by,
+            updatedAt: data.updated_at
+        },
+        tableReady: true
+    };
 };
 
 // ============ DEFAULT EXPORT ============
