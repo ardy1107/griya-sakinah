@@ -1,16 +1,16 @@
 -- ============================================================================
 -- Security Hardening: Internet Blok A / Blok B PIN Verification
 -- Target: Internet Supabase (wxfbulscyogddqsnmqhc)
--- Run in Supabase SQL Editor after reviewing existing pin_blok_a / pin_blok_b
+-- Fix: Use extensions.digest() because Supabase installs pgcrypto in `extensions`
 -- ============================================================================
 
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
 
--- 1. Copy existing plaintext PINs into hashed keys (one-time migration)
+-- 1. Ensure hashed PIN keys exist from existing plaintext pin_blok_* rows
 INSERT INTO public.internet_settings (key, value, updated_at)
 SELECT
     'pin_hash_' || REPLACE(key, 'pin_', ''),
-    encode(digest(value, 'sha256'), 'hex'),
+    encode(extensions.digest(convert_to(TRIM(value), 'UTF8'), 'sha256'::text), 'hex'),
     NOW()
 FROM public.internet_settings
 WHERE key IN ('pin_blok_a', 'pin_blok_b')
@@ -23,7 +23,7 @@ CREATE OR REPLACE FUNCTION public.verify_internet_pin(input_block TEXT, input_pi
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     target_key TEXT;
@@ -31,7 +31,7 @@ DECLARE
     input_hash TEXT;
 BEGIN
     target_key := 'pin_hash_blok_' || LOWER(TRIM(COALESCE(input_block, '')));
-    input_hash := encode(digest(TRIM(COALESCE(input_pin, '')), 'sha256'), 'hex');
+    input_hash := encode(extensions.digest(convert_to(TRIM(COALESCE(input_pin, '')), 'UTF8'), 'sha256'::text), 'hex');
 
     SELECT value INTO stored_hash
     FROM public.internet_settings
@@ -50,6 +50,8 @@ GRANT EXECUTE ON FUNCTION public.verify_internet_pin(TEXT, TEXT) TO anon, authen
 
 -- 3. Restrict anon from reading any pin_* or pin_hash_* rows directly
 DROP POLICY IF EXISTS "Allow read settings" ON public.internet_settings;
+DROP POLICY IF EXISTS "Allow public read non_pin internet_settings" ON public.internet_settings;
+DROP POLICY IF EXISTS "Allow authenticated read internet_settings" ON public.internet_settings;
 
 CREATE POLICY "Allow public read non_pin internet_settings" ON public.internet_settings
     FOR SELECT TO anon
