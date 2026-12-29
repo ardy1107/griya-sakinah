@@ -398,3 +398,99 @@
     background: #ecfdf5;
     color: #065f46;
 }
+
+
+/* ==========================================================================
+   Reports Page - Mobile Perfect Reflow
+   ========================================================================== */
+@media (max-width: 768px) {
+    .reports-page {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        gap: 14px;
+        overflow-x: clip;
+    }
+
+    .report-controls {
+        padding: 14px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .report-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        width: 100%;
+    }
+
+    .rep-field {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .rep-field select {
+        width: 100%;
+    }
+
+    .export-buttons {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .export-button {
+        justify-content: center;
+        padding: 10px 12px;
+        font-size: 13px;
+        min-height: 44px;
+    }
+
+    .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .summary-card {
+        padding: 14px;
+        gap: 10px;
+        min-width: 0;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .summary-value {
+        font-size: 1.05rem;
+        word-break: break-word;
+    }
+
+    .breakdown-section,
+    .payments-list {
+        padding: 14px;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+    }
+
+    .rep-tabs-bar {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+    }
+
+    .rep-tab-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+}
+
+@media (max-width: 420px) {
+    .summary-grid {
+        grid-template-columns: 1fr;
+    }
+}

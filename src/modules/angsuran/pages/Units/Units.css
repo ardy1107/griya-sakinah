@@ -1185,3 +1185,84 @@
     background: #fef2f2;
     color: #b91c1c;
 }
+
+
+/* ==========================================================================
+   Units Page - Mobile Perfect Reflow
+   ========================================================================== */
+@media (max-width: 768px) {
+    .units-page {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: clip;
+    }
+
+    .units-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .units-summary-grid .units-kpi-card.is-target {
+        grid-column: 1 / -1;
+    }
+
+    .units-kpi-card {
+        padding: 12px;
+        min-width: 0;
+    }
+
+    .units-kpi-value {
+        font-size: 1.05rem;
+    }
+
+    .filter-controls {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .filter-controls .filter-group {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .filter-select {
+        width: 100%;
+        min-width: 0 !important;
+    }
+
+    .units-grid {
+        grid-template-columns: 1fr !important;
+        gap: 12px;
+    }
+
+    .unit-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .unit-header,
+    .unit-body {
+        padding: 14px;
+    }
+
+    .header-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .header-actions > button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 420px) {
+    .filter-controls {
+        grid-template-columns: 1fr;
+    }
+}

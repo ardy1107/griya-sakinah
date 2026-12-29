@@ -1366,3 +1366,134 @@
   color: #10b981;
   font-weight: 600;
 }
+
+
+/* ==========================================================================
+   Mobile Containment & Touch Ergonomics
+   ========================================================================== */
+@media (max-width: 768px) {
+  .monitoring-page {
+    padding: 0.75rem 0;
+    gap: 1rem;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .monitoring-header-actions {
+    width: 100%;
+  }
+
+  .view-switcher {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .view-tab {
+    justify-content: center;
+    padding: 0.5rem 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .mon-refresh-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mon-filter-card {
+    padding: 0.875rem;
+  }
+
+  .mon-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.65rem;
+  }
+
+  .mon-search-field,
+  .mon-filter-reset-wrap {
+    grid-column: 1 / -1;
+  }
+
+  .mon-reset-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mon-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.6rem;
+  }
+
+  .mon-kpi-card {
+    padding: 0.85rem 0.75rem;
+    min-width: 0;
+  }
+
+  .mon-kpi-value {
+    font-size: 1.1rem !important;
+    word-break: break-word;
+  }
+
+  .mon-chart-card {
+    padding: 0.85rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .mon-matrix-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .year-selector {
+    justify-content: space-between;
+  }
+
+  .mon-matrix-meta-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+
+  .mon-pelunasan-toggle {
+    width: 100%;
+  }
+
+  .status-legend {
+    padding: 0.6rem 0.75rem;
+    gap: 0.45rem 0.75rem;
+  }
+
+  .monitoring-matrix-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .monitoring-table th.sticky-col,
+  .monitoring-table td.sticky-col {
+    min-width: 118px;
+    max-width: 128px;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .sticky-col-right {
+    position: static;
+    min-width: 96px;
+  }
+
+  .unit-info-cell .unit-name {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 420px) {
+  .mon-kpi-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

@@ -276,3 +276,62 @@
     background: #065f46;
     color: #ffffff;
 }
+
+
+/* ==========================================================================
+   UnitDetail - Mobile Perfect Reflow
+   ========================================================================== */
+@media (max-width: 768px) {
+    .unit-detail {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: clip;
+    }
+
+    .ud-header {
+        flex-direction: row !important;
+        align-items: flex-start !important;
+        gap: 10px;
+    }
+
+    .ud-header-titles {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .ud-year-section,
+    .history-section {
+        padding: 14px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .ud-month-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .ud-month-box {
+        padding: 8px 6px;
+        min-width: 0;
+    }
+
+    .ud-m-val {
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ud-receipt-btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 400px) {
+    .ud-month-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

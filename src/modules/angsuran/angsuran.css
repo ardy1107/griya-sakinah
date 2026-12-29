@@ -292,102 +292,138 @@ img {
    GLOBAL MOBILE RESPONSIVE STYLES
    ========================================== */
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 @media (max-width: 768px) {
 
-  /* Make tables horizontally scrollable */
+  /* Keep every page container strictly inside viewport */
+  .main-content > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Make tables horizontally scrollable inside their own box (no page overflow) */
   .table-wrapper,
   .table-container,
   .monitoring-table-wrapper,
   .monitoring-matrix-container,
-  .data-table-wrapper {
+  .data-table-wrapper,
+  .mon-desktop-table-wrap {
+    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    margin: 0 -16px;
-    padding: 0 16px;
   }
 
-  table {
-    min-width: 600px;
+  .table-container table,
+  .data-table {
+    min-width: 560px;
   }
 
-  /* Chart containers - ensure they don't overflow */
+  /* Allow Recharts ResponsiveContainer to fit phone width cleanly */
   .chart-container,
-  .chart-card {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  .chart-card,
+  .mon-chart-card,
+  .mon-chart-box {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
-  .chart-container>div,
+  .chart-container > div,
   .recharts-wrapper {
-    min-width: 500px;
+    min-width: 0 !important;
+    max-width: 100% !important;
   }
 
-  /* Filter bars - wrap and stack */
+  /* Filter bars - wrap and stack cleanly */
   .filter-bar,
   .filters-row,
   .filter-group {
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px;
+    width: 100%;
   }
 
-  .filter-bar>*,
-  .filters-row>* {
-    flex: 1 1 auto;
-    min-width: 120px;
+  .filter-bar > *,
+  .filters-row > * {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 
   /* Page headers */
   .page-header {
     flex-direction: column;
     align-items: flex-start !important;
-    gap: 16px;
+    gap: 12px;
+    width: 100%;
   }
 
   .page-header h1 {
-    font-size: 24px !important;
+    font-size: 22px !important;
+    line-height: 1.25;
   }
 
-  /* Dashboard grid */
-  .dashboard-grid {
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Dashboard & general grids */
+  .dashboard-grid,
+  .stats-grid,
+  .info-grid {
     grid-template-columns: 1fr !important;
+    gap: 12px;
   }
 
-  /* Stats cards */
   .stats-cards,
   .stat-cards,
   .quick-stats {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
   }
 
   /* Search boxes */
   .search-box {
+    width: 100% !important;
     max-width: 100% !important;
   }
 
   /* Modal responsiveness */
-  .modal {
-    max-width: 95vw !important;
-    margin: 16px;
+  .modal-overlay {
+    padding: 12px !important;
+    align-items: center;
+  }
+
+  .modal,
+  .detail-modal {
+    width: 100% !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    overflow-y: auto !important;
+    margin: 0 !important;
   }
 
   .modal-form {
     padding: 16px !important;
   }
 
-  /* Info grid */
-  .info-grid {
+  .form-row {
     grid-template-columns: 1fr !important;
   }
 
-  /* Monitoring table specific */
-  .monitoring-table {
-    min-width: 800px;
-  }
-
-  /* Make cards stack vertically */
+  /* Make cards stack cleanly without overflowing */
   .dashboard-card,
   .card {
-    margin-bottom: 16px;
+    max-width: 100%;
+    min-width: 0;
+    margin-bottom: 12px;
   }
 }
 
@@ -397,20 +433,22 @@ img {
     font-size: 20px !important;
   }
 
-  .primary-button span,
-  .secondary-button span {
-    display: none;
+  .stats-cards,
+  .stat-cards,
+  .quick-stats {
+    grid-template-columns: 1fr !important;
   }
 
   .primary-button,
   .secondary-button {
-    padding: 12px !important;
+    padding: 10px 14px !important;
+    font-size: 13px !important;
+    min-height: 42px;
   }
 
-  /* Smaller padding for cards */
   .dashboard-card,
   .summary-card,
   .card {
-    padding: 16px !important;
+    padding: 14px !important;
   }
 }
