@@ -52,10 +52,9 @@ export default function PublicOverviewTab({
     theme,
     darkMode,
     galleryPhotos = [],
-    onNavigateTab,
-    onOpenReceiptForResident
+    onNavigateTab
 }) {
-    const { filterYear, filterMonth, filterBlok, searchQuery } = filters;
+    const { filterYear, filterMonth, searchQuery } = filters;
 
     const chartYearlyData = data.yearlySummaries.map((y) => ({
         name: y.year === 2026 ? '2026 (Berjalan)' : y.year === 2027 ? '2027+' : String(y.year),
@@ -71,9 +70,9 @@ export default function PublicOverviewTab({
             pct: (s.persentase * 100).toFixed(1),
         }));
 
-    const chartBlokData = filtered.blokTotals.map((b) => ({
-        name: b.blok,
-        Total: b.total,
+    const chartWargaData = filtered.wargaYearlyTotals.map((w) => ({
+        name: `Tahun ${w.year}`,
+        Total: w.total,
     }));
 
     const targetProgress = calculatePercentage(data.kpisAllTime.totalPemasukan, data.settings.target_donasi || 500000000);
@@ -144,22 +143,6 @@ export default function PublicOverviewTab({
                             {MONTHS_ID.map((m, idx) => (
                                 <option key={m} value={String(idx + 1)}>{m}</option>
                             ))}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: theme.textMuted, marginBottom: '6px', textTransform: 'uppercase' }}>
-                            Filter Blok
-                        </label>
-                        <select
-                            value={filterBlok}
-                            onChange={(e) => setFilters((f) => ({ ...f, filterBlok: e.target.value }))}
-                            style={theme.inputStyle}
-                        >
-                            <option value="all">Semua Blok</option>
-                            <option value="Blok A">Blok A (16 Warga)</option>
-                            <option value="Blok B">Blok B (10 Warga)</option>
-                            <option value="GG. Sakinah">GG. Sakinah & Kaplingan (12 Warga)</option>
                         </select>
                     </div>
 
@@ -338,31 +321,36 @@ export default function PublicOverviewTab({
                 gap: '16px',
                 alignItems: 'start'
             }}>
-                {/* Left: Kontribusi Iuran per Blok */}
+                {/* Left: Kontribusi Iuran Warga Jl. TMMD 124 */}
                 <div style={cardStyle}>
                     <h3 style={{ fontSize: '15px', fontWeight: 700, color: theme.textPrimary, marginBottom: '4px' }}>
-                        Kontribusi Iuran per Blok Warga ({filterYear})
+                        Kontribusi Iuran Warga Jl. TMMD 124 ({filterYear})
                     </h3>
                     <p style={{ fontSize: '12px', color: theme.textMuted, marginBottom: '14px' }}>
-                        Akumulasi iuran warga berdasarkan blok tempat tinggal
+                        Akumulasi iuran seluruh warga Jl. TMMD 124 tanpa sekat blok
                     </p>
                     <ResponsiveContainer width="100%" height={220}>
-                        <BarChart data={chartBlokData} layout="vertical" margin={{ left: 10, right: 20 }}>
+                        <BarChart data={chartWargaData} layout="vertical" margin={{ left: 10, right: 20 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} />
                             <XAxis type="number" tick={{ fill: theme.textMuted, fontSize: 11 }} tickFormatter={formatShortMillions} />
-                            <YAxis type="category" dataKey="name" width={145} tick={{ fill: theme.textSecondary, fontSize: 11 }} />
+                            <YAxis type="category" dataKey="name" width={100} tick={{ fill: theme.textSecondary, fontSize: 11 }} />
                             <Tooltip content={<ChartTooltip darkMode={darkMode} />} />
-                            <Bar dataKey="Total" fill="#2563EB" radius={[0, 4, 4, 0]} />
+                            <Bar dataKey="Total" name="Warga Jl. TMMD 124" fill="#10B981" radius={[0, 4, 4, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '12px', paddingTop: '12px', borderTop: `1px solid ${theme.rowBorder}` }}>
-                        {filtered.blokTotals.map((b) => (
-                            <div key={b.shortBlok} style={{ textAlign: 'center' }}>
-                                <p style={{ fontSize: '11px', color: theme.textMuted }}>{b.shortBlok}</p>
-                                <p style={{ fontSize: '13px', fontWeight: 700, color: theme.textPrimary }}>{b.activeWarga}/{b.totalWarga} aktif</p>
-                                <p style={{ fontSize: '11px', color: theme.emerald }}>{formatRupiah(b.total)}</p>
-                            </div>
-                        ))}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '12px', paddingTop: '12px', borderTop: `1px solid ${theme.rowBorder}`, textAlign: 'center' }}>
+                        <div>
+                            <p style={{ fontSize: '11px', color: theme.textMuted }}>Komunitas</p>
+                            <p style={{ fontSize: '13px', fontWeight: 700, color: theme.textPrimary }}>Warga Jl. TMMD 124</p>
+                        </div>
+                        <div>
+                            <p style={{ fontSize: '11px', color: theme.textMuted }}>Partisipasi</p>
+                            <p style={{ fontSize: '13px', fontWeight: 700, color: theme.textPrimary }}>{filtered.activeDonorCount}/{filtered.totalWargaCount} aktif</p>
+                        </div>
+                        <div>
+                            <p style={{ fontSize: '11px', color: theme.textMuted }}>Total Terfilter</p>
+                            <p style={{ fontSize: '13px', fontWeight: 800, color: theme.emerald }}>{formatRupiah(filtered.totalIuranAktif)}</p>
+                        </div>
                     </div>
                 </div>
 
@@ -507,10 +495,10 @@ export default function PublicOverviewTab({
                     <div style={{ padding: '14px 18px', borderBottom: `1px solid ${theme.rowBorder}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <div>
                             <h3 style={{ fontSize: '14px', fontWeight: 800, color: theme.textPrimary }}>
-                                RINCIAN DONATUR AKTIF ({filtered.activeDonorCount} Warga Berinfaq &gt; Rp0)
+                                RINCIAN DONATUR AKTIF WARGA JL. TMMD 124 ({filtered.activeDonorCount} Warga Berinfaq &gt; Rp0)
                             </h3>
                             <p style={{ fontSize: '12px', color: theme.emerald, fontWeight: 700 }}>
-                                Total Terfilter: {formatRupiah(filtered.totalIuranAktif)} — Klik nama warga untuk cetak kuitansi
+                                Total Terfilter: {formatRupiah(filtered.totalIuranAktif)}
                             </p>
                         </div>
                     </div>
@@ -519,7 +507,6 @@ export default function PublicOverviewTab({
                             <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
                                 <tr>
                                     <th style={thStyle}>Nama Warga</th>
-                                    <th style={thStyle}>Blok</th>
                                     <th style={{ ...thStyle, textAlign: 'right' }}>2023</th>
                                     <th style={{ ...thStyle, textAlign: 'right' }}>2024</th>
                                     <th style={{ ...thStyle, textAlign: 'right' }}>2025</th>
@@ -531,34 +518,16 @@ export default function PublicOverviewTab({
                             <tbody>
                                 {filtered.activeDonors.length === 0 ? (
                                     <tr>
-                                        <td colSpan={8} style={{ ...tdStyle, textAlign: 'center', padding: '24px', color: theme.textMuted }}>
+                                        <td colSpan={7} style={{ ...tdStyle, textAlign: 'center', padding: '24px', color: theme.textMuted }}>
                                             Tidak ada data donatur aktif pada filter ini.
                                         </td>
                                     </tr>
                                 ) : (
                                     filtered.activeDonors.map((d) => (
                                         <tr key={d.id}>
-                                            <td style={{ ...tdStyle, fontWeight: 600 }}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onOpenReceiptForResident(d.nama)}
-                                                    style={{
-                                                        background: 'none',
-                                                        border: 'none',
-                                                        padding: 0,
-                                                        color: theme.emerald,
-                                                        fontWeight: 700,
-                                                        cursor: 'pointer',
-                                                        textAlign: 'left',
-                                                        textDecoration: 'underline',
-                                                        textDecorationStyle: 'dotted'
-                                                    }}
-                                                    title="Lihat Invoice & Kuitansi warga ini"
-                                                >
-                                                    {d.nama}
-                                                </button>
+                                            <td style={{ ...tdStyle, fontWeight: 700, color: theme.textPrimary }}>
+                                                {d.nama}
                                             </td>
-                                            <td style={{ ...tdStyle, color: theme.textMuted, whiteSpace: 'nowrap' }}>{d.blok}</td>
                                             <td style={{ ...tdStyle, textAlign: 'right', color: d.y2023 > 0 ? theme.textSecondary : theme.textMuted }}>{formatRupiah(d.y2023)}</td>
                                             <td style={{ ...tdStyle, textAlign: 'right', color: d.y2024 > 0 ? theme.textSecondary : theme.textMuted }}>{formatRupiah(d.y2024)}</td>
                                             <td style={{ ...tdStyle, textAlign: 'right', color: d.y2025 > 0 ? theme.textSecondary : theme.textMuted }}>{formatRupiah(d.y2025)}</td>

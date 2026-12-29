@@ -14,7 +14,8 @@ import {
     ExternalLink,
     User,
     Sun,
-    Moon
+    Moon,
+    Receipt
 } from 'lucide-react';
 import { getCurrentUser, signOut } from '../../lib/supabase';
 import { LoadingSpinner } from '../../components/ui';
@@ -33,6 +34,7 @@ export function useTheme() {
 const NAV_ITEMS = [
     { path: '/musholla/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
     { path: '/musholla/admin/input-2027', icon: Settings, label: 'Input 2027+ & Pengaturan' },
+    { path: '/musholla/admin/kuitansi', icon: Receipt, label: 'Invoice & Kuitansi' },
     { path: '/musholla/admin/donasi', icon: Heart, label: 'Donasi' },
     { path: '/musholla/admin/pengeluaran', icon: Banknote, label: 'Pengeluaran' },
     { path: '/musholla/admin/galeri', icon: ImageIcon, label: 'Galeri Progres' },

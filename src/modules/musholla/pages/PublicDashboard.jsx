@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-    LayoutDashboard, Users, BookOpen, Hammer, Receipt,
+    LayoutDashboard, Users, BookOpen, Hammer,
     Sun, Moon, Home, RefreshCw, ShieldCheck
 } from 'lucide-react';
 import { LoadingSpinner } from '../components/ui';
@@ -11,14 +11,12 @@ import PublicOverviewTab from '../components/PublicOverviewTab';
 import IuranMatrixTab from '../components/IuranMatrixTab';
 import PembukuanTab from '../components/PembukuanTab';
 import ProyekBarangTab from '../components/ProyekBarangTab';
-import InvoiceKuitansiTab from '../components/InvoiceKuitansiTab';
 
 const TABS = [
     { id: 'overview', label: 'Dashboard Utama', icon: LayoutDashboard },
     { id: 'iuran', label: 'Iuran Warga (2023–2027)', icon: Users },
     { id: 'pembukuan', label: 'Pembukuan Kas', icon: BookOpen },
     { id: 'proyek', label: 'Proyek & Barang', icon: Hammer },
-    { id: 'kuitansi', label: 'Invoice & Kuitansi', icon: Receipt },
 ];
 
 export default function PublicDashboard() {
@@ -29,7 +27,6 @@ export default function PublicDashboard() {
     const [darkMode, setDarkMode] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
     const [pembukuanInitialYear, setPembukuanInitialYear] = useState(2025);
-    const [receiptResident, setReceiptResident] = useState('Pak Fitra');
 
     const [filters, setFilters] = useState({
         filterYear: 'All-Time',
@@ -82,12 +79,6 @@ export default function PublicDashboard() {
             setPembukuanInitialYear(opts.pembukuanYear);
         }
         setActiveTab(tabId);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function handleOpenReceiptForResident(nama) {
-        setReceiptResident(nama);
-        setActiveTab('kuitansi');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -309,7 +300,6 @@ export default function PublicDashboard() {
                         darkMode={darkMode}
                         galleryPhotos={galleryPhotos}
                         onNavigateTab={handleNavigateTab}
-                        onOpenReceiptForResident={handleOpenReceiptForResident}
                     />
                 )}
 
@@ -318,7 +308,6 @@ export default function PublicDashboard() {
                         data={data}
                         theme={theme}
                         darkMode={darkMode}
-                        onOpenReceiptForResident={handleOpenReceiptForResident}
                     />
                 )}
 
@@ -339,16 +328,6 @@ export default function PublicDashboard() {
                         darkMode={darkMode}
                     />
                 )}
-
-                {activeTab === 'kuitansi' && (
-                    <InvoiceKuitansiTab
-                        key={receiptResident}
-                        data={data}
-                        initialResident={receiptResident}
-                        theme={theme}
-                        darkMode={darkMode}
-                    />
-                )}
             </main>
 
             {/* Footer */}
@@ -359,7 +338,7 @@ export default function PublicDashboard() {
                 fontSize: '12px',
                 color: theme.textMuted
             }}>
-                <p>Musholla As-Sakinah • {data.settings.sekretariat}</p>
+                <p>Musholla As-Sakinah • Warga Jl. TMMD 124 — Laporan Keuangan Transparan</p>
             </footer>
         </div>
     );

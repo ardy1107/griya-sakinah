@@ -296,27 +296,37 @@ export async function loadUnifiedMushollaData() {
         };
     });
 
-    // Source breakdown updated with 2027+ live donations
-    const sourceBreakdown = VERIFIED_SOURCE_BREAKDOWN.map((src) => {
-        let extra2027 = 0;
-        if (src.kategori === 'Warga Blok A') {
-            extra2027 = residentSummaries.filter((r) => r.blok === 'Blok A').reduce((s, r) => s + r.y2027, 0);
-        } else if (src.kategori === 'Warga Blok B') {
-            extra2027 = residentSummaries.filter((r) => r.blok === 'Blok B').reduce((s, r) => s + r.y2027, 0);
-        } else if (src.kategori === 'Warga GG. Sakinah & Kaplingan') {
-            extra2027 = residentSummaries.filter((r) => r.blok === 'GG. Sakinah').reduce((s, r) => s + r.y2027, 0);
-        } else if (src.kategori === 'Bantuan AMCF / Donasi Luar') {
-            extra2027 = liveDonations2027Plus
-                .filter((d) => d.jenisPemasukan === 'Donasi Luar / Lainnya')
-                .reduce((s, d) => s + d.nominal, 0);
-        } else if (src.kategori === 'Kotak Amal Musholla') {
-            extra2027 = liveDonations2027Plus
-                .filter((d) => d.jenisPemasukan === 'Infak & Kotak Amal')
-                .reduce((s, d) => s + d.nominal, 0);
-        }
-        const total = src.y2023 + src.y2024 + src.y2025 + src.y2026 + extra2027;
-        return { ...src, y2027: extra2027, total };
-    });
+    // Source breakdown updated with 2027+ live donations, unifying all resident blocks as Warga Jl. TMMD 124
+    const residentBlockCategories = ['Warga Blok A', 'Warga Blok B', 'Warga GG. Sakinah & Kaplingan'];
+    const wargaSrc = {
+        kategori: 'Warga Jl. TMMD 124',
+        y2023: residentSummaries.reduce((s, r) => s + r.y2023, 0),
+        y2024: residentSummaries.reduce((s, r) => s + r.y2024, 0),
+        y2025: residentSummaries.reduce((s, r) => s + r.y2025, 0),
+        y2026: residentSummaries.reduce((s, r) => s + r.y2026, 0),
+        y2027: residentSummaries.reduce((s, r) => s + r.y2027, 0),
+        total: residentSummaries.reduce((s, r) => s + r.totalAllTime, 0),
+        persentase: 0,
+    };
+
+    const otherSources = VERIFIED_SOURCE_BREAKDOWN
+        .filter((src) => !residentBlockCategories.includes(src.kategori))
+        .map((src) => {
+            let extra2027 = 0;
+            if (src.kategori === 'Bantuan AMCF / Donasi Luar') {
+                extra2027 = liveDonations2027Plus
+                    .filter((d) => d.jenisPemasukan === 'Donasi Luar / Lainnya')
+                    .reduce((s, d) => s + d.nominal, 0);
+            } else if (src.kategori === 'Kotak Amal Musholla') {
+                extra2027 = liveDonations2027Plus
+                    .filter((d) => d.jenisPemasukan === 'Infak & Kotak Amal')
+                    .reduce((s, d) => s + d.nominal, 0);
+            }
+            const total = src.y2023 + src.y2024 + src.y2025 + src.y2026 + extra2027;
+            return { ...src, y2027: extra2027, total };
+        });
+
+    const sourceBreakdown = [wargaSrc, ...otherSources];
 
     const grandSourceTotal = sourceBreakdown.reduce((s, x) => s + x.total, 0);
     sourceBreakdown.forEach((s) => {
@@ -448,20 +458,14 @@ export function computeFilteredDashboard(data, { filterYear = 'All-Time', filter
 
     const totalIuranAktif = activeDonors.reduce((s, r) => s + r.totalPeriode, 0);
 
-    // 3. Block totals for bar chart
-    const blokTotals = ['Blok A', 'Blok B', 'GG. Sakinah'].map((blok) => {
-        const list = filteredResidents.filter((r) => r.blok === blok);
-        const total = list.reduce((s, r) => s + r.totalPeriode, 0);
-        const activeCount = list.filter((r) => r.totalPeriode > 0).length;
-        return {
-            blok: blok === 'GG. Sakinah' ? 'GG. Sakinah & Kaplingan' : `Warga ${blok}`,
-            shortBlok: blok,
-            totalWarga: list.length,
-            activeWarga: activeCount,
-            total,
-            rataRata: list.length > 0 ? Math.round(total / list.length) : 0,
-        };
-    });
+    // 3. Unified Warga Jl. TMMD 124 yearly contribution totals (no block boundaries)
+    const wargaYearlyTotals = [
+        { year: '2023', total: filteredResidents.reduce((s, r) => s + r.y2023, 0) },
+        { year: '2024', total: filteredResidents.reduce((s, r) => s + r.y2024, 0) },
+        { year: '2025', total: filteredResidents.reduce((s, r) => s + r.y2025, 0) },
+        { year: '2026', total: filteredResidents.reduce((s, r) => s + r.y2026, 0) },
+        { year: '2027+', total: filteredResidents.reduce((s, r) => s + r.y2027, 0) },
+    ];
 
     return {
         saldoKas: totalPemasukan - totalPengeluaran,
@@ -469,9 +473,10 @@ export function computeFilteredDashboard(data, { filterYear = 'All-Time', filter
         totalPengeluaran,
         totalIuranAktif,
         activeDonorCount: activeDonors.length,
+        totalWargaCount: filteredResidents.length,
         activeDonors,
         allFilteredResidents: filteredResidents,
-        blokTotals,
+        wargaYearlyTotals,
     };
 }
 
