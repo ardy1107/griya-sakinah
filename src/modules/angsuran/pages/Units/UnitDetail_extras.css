@@ -40,3 +40,239 @@
 [data-theme="light"] .evidence-thumb-link:hover {
     border-color: #10b981;
 }
+
+
+/* ==========================================================================
+   UnitDetail Enhancements (Yearly Strip & Kwitansi Actions)
+   ========================================================================== */
+.ud-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.ud-status-pill {
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.ud-status-pill.is-aktif {
+    background: rgba(16, 185, 129, 0.18);
+    color: #10b981;
+}
+
+.ud-status-pill.is-pending {
+    background: rgba(56, 189, 248, 0.18);
+    color: #38bdf8;
+}
+
+.ud-status-pill.is-lunas {
+    background: rgba(245, 158, 11, 0.18);
+    color: #f59e0b;
+}
+
+[data-theme="light"] .ud-status-pill.is-aktif {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+[data-theme="light"] .ud-status-pill.is-pending {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+[data-theme="light"] .ud-status-pill.is-lunas {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.stat-card.amber {
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #f59e0b;
+}
+
+.ud-year-section {
+    background: var(--card-bg, rgba(30, 41, 59, 0.6));
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+    border-radius: 16px;
+    padding: 20px;
+}
+
+.ud-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.ud-section-head h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ud-section-head p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.ud-year-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.12);
+}
+
+.ud-year-btn {
+    min-height: 36px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ud-year-btn.active {
+    background: #065f46;
+    color: #ffffff;
+}
+
+.ud-month-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+@media (min-width: 640px) {
+    .ud-month-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@media (min-width: 980px) {
+    .ud-month-grid {
+        grid-template-columns: repeat(6, 1fr);
+    }
+}
+
+.ud-month-box {
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+    background: rgba(148, 163, 184, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ud-month-box.is-lunas {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #10b981;
+}
+
+.ud-month-box.is-kurang {
+    background: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #f59e0b;
+}
+
+.ud-month-box.is-konf {
+    background: rgba(14, 165, 233, 0.15);
+    border-color: rgba(14, 165, 233, 0.35);
+    color: #38bdf8;
+}
+
+.ud-month-box.is-warn {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.32);
+    color: #f87171;
+}
+
+[data-theme="light"] .ud-month-box.is-lunas {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+[data-theme="light"] .ud-month-box.is-kurang {
+    background: #fffbeb;
+    color: #92400e;
+}
+
+[data-theme="light"] .ud-month-box.is-konf {
+    background: #f0f9ff;
+    color: #0369a1;
+}
+
+[data-theme="light"] .ud-month-box.is-warn {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.ud-m-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.ud-m-val {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ud-m-ke {
+    font-size: 11px;
+    opacity: 0.85;
+}
+
+.ud-timeline-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ud-timeline-main {
+    flex: 1;
+    min-width: 200px;
+}
+
+.ud-receipt-btn {
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    background: rgba(16, 185, 129, 0.12);
+    color: #10b981;
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+[data-theme="light"] .ud-receipt-btn {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.ud-receipt-btn:hover {
+    background: #065f46;
+    color: #ffffff;
+}

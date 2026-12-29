@@ -52,6 +52,8 @@ export const getUnitById = async (id) => {
         dueDay: data.due_day,
         hasAddon: data.has_addon,
         totalAddonCost: data.total_addon_cost,
+        monthlyPayment: data.monthly_payment || 0,
+        startingInstallment: data.starting_installment || 0,
         status: data.status || 'aktif',
         createdAt: data.created_at
     };

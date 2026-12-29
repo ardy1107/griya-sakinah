@@ -989,3 +989,199 @@
         padding: 12px;
     }
 }
+
+
+/* ==========================================================================
+   Units Summary KPIs & Live Card Enhancements
+   ========================================================================== */
+.units-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.units-kpi-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    background: var(--card-bg, rgba(30, 41, 59, 0.6));
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.units-kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.units-kpi-value {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.units-kpi-card.is-aktif .units-kpi-value,
+.units-kpi-card.is-target .units-kpi-value {
+    color: #10b981;
+}
+
+[data-theme="light"] .units-kpi-card.is-aktif .units-kpi-value,
+[data-theme="light"] .units-kpi-card.is-target .units-kpi-value {
+    color: #065f46;
+}
+
+.units-kpi-card.is-pending .units-kpi-value {
+    color: #38bdf8;
+}
+
+[data-theme="light"] .units-kpi-card.is-pending .units-kpi-value {
+    color: #0369a1;
+}
+
+.units-kpi-card.is-lunas .units-kpi-value {
+    color: #f59e0b;
+}
+
+[data-theme="light"] .units-kpi-card.is-lunas .units-kpi-value {
+    color: #92400e;
+}
+
+.unit-header-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.unit-status-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.unit-status-chip.is-aktif {
+    background: rgba(16, 185, 129, 0.16);
+    color: #10b981;
+}
+
+.unit-status-chip.is-pending {
+    background: rgba(56, 189, 248, 0.18);
+    color: #38bdf8;
+}
+
+.unit-status-chip.is-lunas {
+    background: rgba(245, 158, 11, 0.18);
+    color: #f59e0b;
+}
+
+[data-theme="light"] .unit-status-chip.is-aktif {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+[data-theme="light"] .unit-status-chip.is-pending {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+[data-theme="light"] .unit-status-chip.is-lunas {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.unit-live-stats {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+    margin: 10px 0;
+}
+
+.uls-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.uls-item:last-child {
+    text-align: right;
+}
+
+.uls-label {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.uls-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.unit-cur-month {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 10px;
+}
+
+.unit-cur-month.ms-lunas {
+    background: rgba(16, 185, 129, 0.14);
+    color: #10b981;
+}
+
+.unit-cur-month.ms-kurang {
+    background: rgba(245, 158, 11, 0.16);
+    color: #f59e0b;
+}
+
+.unit-cur-month.ms-konf {
+    background: rgba(14, 165, 233, 0.16);
+    color: #38bdf8;
+}
+
+.unit-cur-month.ms-warn {
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+}
+
+.unit-cur-month.ms-muted {
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-muted);
+}
+
+[data-theme="light"] .unit-cur-month.ms-lunas {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+[data-theme="light"] .unit-cur-month.ms-kurang {
+    background: #fffbeb;
+    color: #92400e;
+}
+
+[data-theme="light"] .unit-cur-month.ms-konf {
+    background: #f0f9ff;
+    color: #0369a1;
+}
+
+[data-theme="light"] .unit-cur-month.ms-warn {
+    background: #fef2f2;
+    color: #b91c1c;
+}

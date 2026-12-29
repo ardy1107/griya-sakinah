@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import {
     getUnits,
+    getPayments,
+    getMonthlyStatuses,
     createUnit,
     updateUnit,
     deleteUnit,
     createAuditLog
 } from '../../utils/database';
 import { formatRupiah } from '../../utils/format';
+import { compareBlockNumber, buildMonitoringRecords } from '../../utils/monitoringHelpers';
 import { useAuth } from '../../contexts/AuthContext';
 import {
     Plus,
@@ -38,6 +41,8 @@ const Units = () => {
     const { user, isAdmin } = useAuth();
     const navigate = useNavigate();
     const [units, setUnits] = useState([]);
+    const [payments, setPayments] = useState([]);
+    const [monthlyStatuses, setMonthlyStatuses] = useState([]);
     const [filteredUnits, setFilteredUnits] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [sortBy, setSortBy] = useState('blockNumber');
@@ -217,9 +222,16 @@ const Units = () => {
         setLoading(true);
         setError(null);
         try {
-            const data = await getUnits();
-            setUnits(data || []);
-            setFilteredUnits(data || []);
+            const [unitsData, paymentsData, statusRes] = await Promise.all([
+                getUnits(),
+                getPayments(),
+                getMonthlyStatuses()
+            ]);
+            const safeUnits = Array.isArray(unitsData) ? unitsData : [];
+            setUnits(safeUnits);
+            setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+            setMonthlyStatuses(Array.isArray(statusRes?.rows) ? statusRes.rows : []);
+            setFilteredUnits(safeUnits);
         } catch (err) {
             console.error('Error loading units:', err);
             setError(err.message || 'Gagal memuat data. Pastikan table "units" sudah dibuat di Supabase.');
@@ -269,11 +281,12 @@ const Units = () => {
         result.sort((a, b) => {
             let aVal, bVal;
 
+            if (sortBy === 'blockNumber') {
+                const cmp = compareBlockNumber(a.blockNumber, b.blockNumber);
+                return sortOrder === 'asc' ? cmp : -cmp;
+            }
+
             switch (sortBy) {
-                case 'blockNumber':
-                    aVal = a.blockNumber.toLowerCase();
-                    bVal = b.blockNumber.toLowerCase();
-                    break;
                 case 'residentName':
                     aVal = a.residentName.toLowerCase();
                     bVal = b.residentName.toLowerCase();
@@ -287,8 +300,7 @@ const Units = () => {
                     bVal = b.monthlyPayment || 0;
                     break;
                 default:
-                    aVal = a.blockNumber.toLowerCase();
-                    bVal = b.blockNumber.toLowerCase();
+                    return compareBlockNumber(a.blockNumber, b.blockNumber);
             }
 
             if (sortOrder === 'asc') {
@@ -372,6 +384,55 @@ const Units = () => {
 
     // formatRupiah imported from utils/format
 
+    // Build live per-unit stats and current month status
+    const now = new Date();
+    const currentMonthStatusMap = new Map();
+    if (units.length > 0) {
+        buildMonitoringRecords({
+            units,
+            payments,
+            monthlyStatuses,
+            years: [now.getFullYear()],
+            monthFilter: now.getMonth()
+        }).forEach((row) => currentMonthStatusMap.set(row.unitId, row));
+    }
+
+    const unitStatsMap = new Map();
+    units.forEach((u) => {
+        const uPayments = payments.filter((p) => p.unitId === u.id);
+        const totalPaid = uPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+        const pokokValid = uPayments
+            .filter((p) => p.category === 'pokok' && p.installmentNo && Number(p.installmentNo) < 1900)
+            .sort((a, b) => Number(b.installmentNo) - Number(a.installmentNo));
+        const latestInst = pokokValid[0]?.installmentNo || null;
+        unitStatsMap.set(u.id, {
+            totalPaid,
+            txCount: uPayments.length,
+            latestInst
+        });
+    });
+
+    const summaryAktif = units.filter((u) => (u.status || 'aktif') === 'aktif').length;
+    const summaryPending = units.filter((u) => u.status === 'pending_lunas').length;
+    const summaryLunas = units.filter((u) => u.status === 'lunas').length;
+    const monthlyTargetAktif = units
+        .filter((u) => (u.status || 'aktif') === 'aktif')
+        .reduce((s, u) => s + Number(u.monthlyPayment || 0), 0);
+
+    const getUnitStatusLabel = (status = 'aktif') => {
+        if (status === 'lunas') return { label: 'Lunas', cls: 'is-lunas' };
+        if (status === 'pending_lunas') return { label: 'Menunggu Pelunasan', cls: 'is-pending' };
+        return { label: 'Aktif Bayar', cls: 'is-aktif' };
+    };
+
+    const getMonthStatusCls = (st = '') => {
+        if (st === 'Lunas') return 'ms-lunas';
+        if (st === 'Kurang Bayar') return 'ms-kurang';
+        if (st === 'Konfirmasi Ibu Devi') return 'ms-konf';
+        if (st === 'No Respon' || st === 'Belum Bayar') return 'ms-warn';
+        return 'ms-muted';
+    };
+
     return (
         <div className="units-page">
             {/* Loading State */}
@@ -438,6 +499,30 @@ const Units = () => {
                                 </button>
                             </div>
                         )}
+                    </div>
+
+                    {/* Summary Stats Bar */}
+                    <div className="units-summary-grid">
+                        <div className="units-kpi-card">
+                            <span className="units-kpi-label">Total Unit</span>
+                            <strong className="units-kpi-value">{units.length}</strong>
+                        </div>
+                        <div className="units-kpi-card is-aktif">
+                            <span className="units-kpi-label">Aktif Bayar</span>
+                            <strong className="units-kpi-value">{summaryAktif}</strong>
+                        </div>
+                        <div className="units-kpi-card is-pending">
+                            <span className="units-kpi-label">Menunggu Pelunasan</span>
+                            <strong className="units-kpi-value">{summaryPending}</strong>
+                        </div>
+                        <div className="units-kpi-card is-lunas">
+                            <span className="units-kpi-label">Lunas</span>
+                            <strong className="units-kpi-value">{summaryLunas}</strong>
+                        </div>
+                        <div className="units-kpi-card is-target">
+                            <span className="units-kpi-label">Tagihan Aktif / Bulan</span>
+                            <strong className="units-kpi-value">{formatRupiah(monthlyTargetAktif)}</strong>
+                        </div>
                     </div>
 
                     {/* Search and Filter */}
@@ -533,59 +618,97 @@ const Units = () => {
                         </div>
                     ) : (
                         <div className="units-grid">
-                            {filteredUnits.map(unit => (
-                                <div key={unit.id} className="unit-card">
-                                    <div className="unit-header">
-                                        <span className="block-number">{unit.blockNumber}</span>
-                                        {isAdmin() && (
-                                            <div className="unit-actions">
-                                                <button
-                                                    className="icon-button edit"
-                                                    onClick={() => handleOpenModal(unit)}
-                                                >
-                                                    <Edit2 size={16} />
-                                                </button>
-                                                <button
-                                                    className="icon-button delete"
-                                                    onClick={() => handleDelete(unit)}
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
+                            {filteredUnits.map(unit => {
+                                const stInfo = getUnitStatusLabel(unit.status);
+                                const uStats = unitStatsMap.get(unit.id) || { totalPaid: 0, txCount: 0, latestInst: null };
+                                const curRow = currentMonthStatusMap.get(unit.id);
+                                return (
+                                    <div key={unit.id} className="unit-card">
+                                        <div className="unit-header">
+                                            <div className="unit-header-left">
+                                                <span className="block-number">{unit.blockNumber}</span>
+                                                <span className={`unit-status-chip ${stInfo.cls}`}>{stInfo.label}</span>
                                             </div>
-                                        )}
-                                    </div>
-
-                                    <div className="unit-body">
-                                        <h3 className="resident-name">{unit.residentName}</h3>
-
-                                        <div className="unit-info">
-                                            <div className="info-item">
-                                                <Phone size={14} />
-                                                <span>{unit.phone}</span>
-                                            </div>
-                                            <div className="info-item">
-                                                <Calendar size={14} />
-                                                <span>Jatuh tempo: Tanggal {unit.dueDay}</span>
-                                            </div>
+                                            {isAdmin() && (
+                                                <div className="unit-actions">
+                                                    <button
+                                                        className="icon-button edit"
+                                                        onClick={() => handleOpenModal(unit)}
+                                                        title="Edit Unit"
+                                                    >
+                                                        <Edit2 size={16} />
+                                                    </button>
+                                                    <button
+                                                        className="icon-button delete"
+                                                        onClick={() => handleDelete(unit)}
+                                                        title="Hapus Unit"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            )}
                                         </div>
 
-                                        {unit.hasAddon && (
-                                            <div className="addon-badge">
-                                                <DollarSign size={14} />
-                                                <span>Addon: {formatRupiah(unit.totalAddonCost)}</span>
-                                            </div>
-                                        )}
+                                        <div className="unit-body">
+                                            <h3 className="resident-name">{unit.residentName}</h3>
 
-                                        <button
-                                            className="view-detail-button"
-                                            onClick={() => navigate(`/angsuran/admin/units/${unit.id}`)}
-                                        >
-                                            <Eye size={16} />
-                                            <span>Lihat Detail</span>
-                                        </button>
+                                            <div className="unit-info">
+                                                <div className="info-item">
+                                                    <DollarSign size={14} />
+                                                    <span>
+                                                        {unit.monthlyPayment > 0
+                                                            ? `Angsuran: ${formatRupiah(unit.monthlyPayment)}/bln`
+                                                            : 'Angsuran bulanan belum diatur'}
+                                                    </span>
+                                                </div>
+                                                <div className="info-item">
+                                                    <Calendar size={14} />
+                                                    <span>Jatuh tempo: Tanggal {unit.dueDay || 10}</span>
+                                                </div>
+                                                <div className="info-item">
+                                                    <Phone size={14} />
+                                                    <span>{unit.phone || 'Belum ada nomor HP'}</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="unit-live-stats">
+                                                <div className="uls-item">
+                                                    <span className="uls-label">Tercatat (2025+)</span>
+                                                    <strong className="uls-val">{formatRupiah(uStats.totalPaid)}</strong>
+                                                </div>
+                                                <div className="uls-item">
+                                                    <span className="uls-label">Ke- Terakhir</span>
+                                                    <strong className="uls-val">
+                                                        {uStats.latestInst ? `Ke-${uStats.latestInst}` : `${uStats.txCount} trx`}
+                                                    </strong>
+                                                </div>
+                                            </div>
+
+                                            {curRow && (unit.status || 'aktif') === 'aktif' && (
+                                                <div className={`unit-cur-month ${getMonthStatusCls(curRow.status)}`}>
+                                                    <span>Bulan ini:</span>
+                                                    <strong>{curRow.status}</strong>
+                                                </div>
+                                            )}
+
+                                            {unit.hasAddon && (
+                                                <div className="addon-badge">
+                                                    <DollarSign size={14} />
+                                                    <span>Tambahan: {formatRupiah(unit.totalAddonCost)}</span>
+                                                </div>
+                                            )}
+
+                                            <button
+                                                className="view-detail-button"
+                                                onClick={() => navigate(`/angsuran/admin/units/${unit.id}`)}
+                                            >
+                                                <Eye size={16} />
+                                                <span>Lihat Detail &amp; Riwayat</span>
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
 
