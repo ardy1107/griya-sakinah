@@ -85,6 +85,7 @@ export default function DashboardBlokB() {
           allOtherIncomes={allTimeOtherIncomesData}
           allPayments={allTimePaymentsData}
           allExpenses={allTimeExpensesData}
+          blockLabel="Kas Utama Blok B"
         />
 
         {/* 3. Progress & Trend */}

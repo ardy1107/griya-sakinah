@@ -119,10 +119,7 @@ export default function KasUtamaCard({
 
     const filteredOtherIncomes = useMemo(() => {
         if (!blockFilter) return allOtherIncomes
-        return allOtherIncomes.filter(o => {
-            if (!o.block_id) return true
-            return o.block_id === blockFilter
-        })
+        return allOtherIncomes.filter(o => o.block_id === blockFilter)
     }, [allOtherIncomes, blockFilter])
 
     const filteredIuran = filteredPayments.reduce((sum, p) => sum + Number(p.nominal || 0), 0)

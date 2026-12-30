@@ -1,5 +1,5 @@
 // Other Income Form Component - Full Width, Ultra Premium UI/UX matching sibling components
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { PlusCircle, Calendar, DollarSign, Tag, FileText, Check, Loader2, Trash2, Layers, BookOpen, Search, ArrowUpRight } from 'lucide-react'
 import { useAdminOperations } from '../hooks/useSupabase'
 import { formatCurrency, formatDate } from '../utils/helpers'
@@ -42,10 +42,16 @@ export default function OtherIncomeForm({
     const [confirmDeleteId, setConfirmDeleteId] = useState(null)
     const [submitting, setSubmitting] = useState(false)
 
-    // Filter incomes by block
+    useEffect(() => {
+        if (blockFilter) {
+            setFormData(prev => ({ ...prev, block_id: blockFilter }))
+        }
+    }, [blockFilter])
+
+    // Filter incomes strictly by block
     const filteredIncomes = useMemo(() => {
         if (!blockFilter) return otherIncomes
-        return otherIncomes.filter(o => !o.block_id || o.block_id === blockFilter)
+        return otherIncomes.filter(o => o.block_id === blockFilter)
     }, [otherIncomes, blockFilter])
 
     // Summary calculations
@@ -137,31 +143,37 @@ export default function OtherIncomeForm({
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xl)', width: '100%' }}>
-            {/* 1. Quick Summary Cards (Matching Buku Kas) */}
+            {/* 1. Quick Summary Cards (Strictly Scoped to Active Block) */}
             <div className="bukukas-summary">
                 <div className="bukukas-summary-card masuk">
                     <ArrowUpRight size={22} />
                     <div>
-                        <span className="bukukas-summary-label">Total Pemasukan Non-Iuran</span>
+                        <span className="bukukas-summary-label">
+                            Total Pemasukan Non-Iuran {blockFilter ? `(Blok ${blockFilter})` : ''}
+                        </span>
                         <span className="bukukas-summary-value">{formatCurrency(totalIncomes)}</span>
                     </div>
                 </div>
 
-                <div className="bukukas-summary-card masuk" style={{ borderColor: 'rgba(16, 185, 129, 0.3)' }}>
-                    <Layers size={22} style={{ color: '#10b981' }} />
-                    <div>
-                        <span className="bukukas-summary-label">Total Kas Masuk Blok A</span>
-                        <span className="bukukas-summary-value" style={{ color: '#10b981' }}>{formatCurrency(totalBlokA)}</span>
+                {(!blockFilter || blockFilter === 'A') && (
+                    <div className="bukukas-summary-card masuk" style={{ borderColor: 'rgba(16, 185, 129, 0.3)' }}>
+                        <Layers size={22} style={{ color: '#10b981' }} />
+                        <div>
+                            <span className="bukukas-summary-label">Total Kas Masuk Blok A</span>
+                            <span className="bukukas-summary-value" style={{ color: '#10b981' }}>{formatCurrency(totalBlokA)}</span>
+                        </div>
                     </div>
-                </div>
+                )}
 
-                <div className="bukukas-summary-card masuk" style={{ borderColor: 'rgba(59, 130, 246, 0.3)' }}>
-                    <Layers size={22} style={{ color: '#3b82f6' }} />
-                    <div>
-                        <span className="bukukas-summary-label">Total Kas Masuk Blok B</span>
-                        <span className="bukukas-summary-value" style={{ color: '#3b82f6' }}>{formatCurrency(totalBlokB)}</span>
+                {(!blockFilter || blockFilter === 'B') && (
+                    <div className="bukukas-summary-card masuk" style={{ borderColor: 'rgba(59, 130, 246, 0.3)' }}>
+                        <Layers size={22} style={{ color: '#3b82f6' }} />
+                        <div>
+                            <span className="bukukas-summary-label">Total Kas Masuk Blok B</span>
+                            <span className="bukukas-summary-value" style={{ color: '#3b82f6' }}>{formatCurrency(totalBlokB)}</span>
+                        </div>
                     </div>
-                </div>
+                )}
             </div>
 
             {/* 2. Full Width Input Form Card */}
@@ -208,11 +220,13 @@ export default function OtherIncomeForm({
                                 Alokasi Blok Kas
                             </label>
                             <div style={{ display: 'flex', gap: 'var(--space-sm)' }}>
-                                {[
-                                    { id: 'A', label: 'Blok A', color: '#10b981' },
-                                    { id: 'B', label: 'Blok B', color: '#3b82f6' },
-                                    { id: '', label: 'Semua Blok', color: '#8b5cf6' }
-                                ].map(blk => {
+                                {(blockFilter
+                                    ? [{ id: blockFilter, label: `Blok ${blockFilter}`, color: blockFilter === 'B' ? '#3b82f6' : '#10b981' }]
+                                    : [
+                                        { id: 'A', label: 'Blok A', color: '#10b981' },
+                                        { id: 'B', label: 'Blok B', color: '#3b82f6' }
+                                    ]
+                                ).map(blk => {
                                     const isSelected = (formData.block_id || '') === blk.id
                                     return (
                                         <button

@@ -3,12 +3,12 @@ import { useState, useEffect } from 'react'
 import { Satellite, AlertCircle, Check, X } from 'lucide-react'
 import { formatCurrency, getMonthName } from '../utils/helpers'
 import { useAdminOperations } from '../hooks/useSupabase'
+import { getBlockExpenseAmount } from '../config/blockConfig'
 
-const ISP_AMOUNT = 750000
-
-export default function StarlinkReminder({ expenses = [], selectedPeriod, onRecordPayment }) {
+export default function StarlinkReminder({ expenses = [], selectedPeriod, blockFilter = 'A', onRecordPayment }) {
     const [dismissed, setDismissed] = useState(false)
     const { createExpense, loading } = useAdminOperations()
+    const ispAmount = getBlockExpenseAmount(blockFilter, 'Bandwidth') || 750000
 
     // Check if ISP/Bandwidth already paid this month
     // Since expenses prop is filtered by useFinancialSummary(month, year),
@@ -27,9 +27,10 @@ export default function StarlinkReminder({ expenses = [], selectedPeriod, onReco
             const expenseDate = `${selectedPeriod.year}-${String(selectedPeriod.month).padStart(2, '0')}-01`
 
             await createExpense({
-                keterangan: 'Pembayaran ISP Starlink',
-                nominal: ISP_AMOUNT,
+                keterangan: `Pembayaran ISP Starlink Blok ${blockFilter}`,
+                nominal: ispAmount,
                 kategori: 'Bandwidth',
+                block_id: blockFilter,
                 tanggal: expenseDate
             })
             if (onRecordPayment) onRecordPayment()
@@ -54,7 +55,7 @@ export default function StarlinkReminder({ expenses = [], selectedPeriod, onReco
                 <p className="starlink-reminder-text">
                     Pembayaran Starlink untuk <strong>{getMonthName(selectedPeriod.month)} {selectedPeriod.year}</strong> belum tercatat.
                     <br />
-                    <span className="starlink-amount">{formatCurrency(ISP_AMOUNT)}</span>
+                    <span className="starlink-amount">{formatCurrency(ispAmount)}</span>
                 </p>
             </div>
             <div className="starlink-reminder-actions">

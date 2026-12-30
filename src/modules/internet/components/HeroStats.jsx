@@ -24,7 +24,8 @@ export default function HeroStats({
     allExpenses = [],
     totalPemasukanAllTime,
     totalPengeluaranAllTime,
-    saldoAwal = 0
+    saldoAwal = 0,
+    blockLabel = 'Kas Utama'
 }) {
     const [showModal, setShowModal] = useState(null)
 
@@ -54,7 +55,7 @@ export default function HeroStats({
                         <AnimatedNumber value={saldo} className="hero-main-value" />
                     </div>
                     <div className="hero-main-footer">
-                        <span className="hero-main-badge">Kas Utama Paguyuban</span>
+                        <span className="hero-main-badge">{blockLabel}</span>
                     </div>
                 </div>
 

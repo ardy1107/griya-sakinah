@@ -67,7 +67,12 @@ export default function AdminPanel() {
     useEffect(() => {
         sessionStorage.setItem('adminActiveTab', activeTab)
     }, [activeTab])
-    const [adminBlockFilter, setAdminBlockFilter] = useState(() => sessionStorage.getItem('adminBlockFilter') || blockId || 'A')
+    const [adminBlockFilter, setAdminBlockFilter] = useState(() => blockId || sessionStorage.getItem('adminBlockFilter') || 'A')
+    useEffect(() => {
+        if (blockId && ['A', 'B'].includes(blockId)) {
+            setAdminBlockFilter(blockId)
+        }
+    }, [blockId])
     useEffect(() => {
         sessionStorage.setItem('adminBlockFilter', adminBlockFilter)
     }, [adminBlockFilter])
@@ -82,13 +87,13 @@ export default function AdminPanel() {
     const { residents, refetch: refetchResidents } = useResidents()
     const { expenses: allExpenses } = useExpenses()
     const { deletePayment, deleteExpense, updateResident, deleteResident, createOtherIncome, deleteOtherIncome } = useAdminOperations()
-    const { allPayments: allTimePaymentsData, allExpenses: allTimeExpensesData, allOtherIncomes: allTimeOtherIncomesData = [], kasUtama, saldoAwal, totalPemasukan: allTimePemasukan, totalPengeluaran: allTimePengeluaran, loading: kasLoading, refetch: refetchAllTime } = useAllTimeFinancials()
+    const { allPayments: allTimePaymentsData, allExpenses: allTimeExpensesData, allOtherIncomes: allTimeOtherIncomesData = [], saldoAwalMap = { A: 0, B: 0 }, loading: kasLoading, refetch: refetchAllTime } = useAllTimeFinancials()
     const toast = useToast()
 
     const [showInvoiceModal, setShowInvoiceModal] = useState(null)
     const [paymentPreselect, setPaymentPreselect] = useState(null)
 
-    // Filter data by admin block filter (always filter by specific block)
+    // Filter data strictly by selected block (Blok A or Blok B never mixed)
     const filteredResidents = useMemo(() => {
         return residents.filter(r => r.blok_rumah?.charAt(0)?.toUpperCase() === adminBlockFilter)
     }, [residents, adminBlockFilter])
@@ -101,16 +106,39 @@ export default function AdminPanel() {
     }, [payments, adminBlockFilter])
 
     const filteredExpenses = useMemo(() => {
-        return expenses.filter(e => {
-            if (e.block_id) return e.block_id === adminBlockFilter
-            // If no block_id tag, exclude from block-specific view
-            return false
-        })
+        return expenses.filter(e => e.block_id === adminBlockFilter)
     }, [expenses, adminBlockFilter])
 
     const filteredOtherIncomes = useMemo(() => {
-        return otherIncomes.filter(o => !o.block_id || o.block_id === adminBlockFilter)
+        return otherIncomes.filter(o => o.block_id === adminBlockFilter)
     }, [otherIncomes, adminBlockFilter])
+
+    // Strict all-time financials per block (never merged across Blok A + Blok B)
+    const blockSaldoAwal = Number(saldoAwalMap?.[adminBlockFilter] || 0)
+
+    const blockAllTimePayments = useMemo(() => {
+        return allTimePaymentsData.filter(p => p.resident?.blok_rumah?.charAt(0)?.toUpperCase() === adminBlockFilter)
+    }, [allTimePaymentsData, adminBlockFilter])
+
+    const blockAllTimeExpenses = useMemo(() => {
+        return allTimeExpensesData.filter(e => e.block_id === adminBlockFilter)
+    }, [allTimeExpensesData, adminBlockFilter])
+
+    const blockAllTimeOtherIncomes = useMemo(() => {
+        return allTimeOtherIncomesData.filter(o => o.block_id === adminBlockFilter)
+    }, [allTimeOtherIncomesData, adminBlockFilter])
+
+    const blockAllTimePemasukan = useMemo(() => {
+        const iuran = blockAllTimePayments.reduce((sum, p) => sum + Number(p.nominal || 0), 0)
+        const lain = blockAllTimeOtherIncomes.reduce((sum, o) => sum + Number(o.nominal || 0), 0)
+        return iuran + lain
+    }, [blockAllTimePayments, blockAllTimeOtherIncomes])
+
+    const blockAllTimePengeluaran = useMemo(() => {
+        return blockAllTimeExpenses.reduce((sum, e) => sum + Number(e.nominal || 0), 0)
+    }, [blockAllTimeExpenses])
+
+    const blockKasUtama = blockSaldoAwal + blockAllTimePemasukan - blockAllTimePengeluaran
 
     const filteredStatusList = useMemo(() => {
         return statusList.filter(r => r.blok_rumah?.charAt(0)?.toUpperCase() === adminBlockFilter)
@@ -195,23 +223,23 @@ export default function AdminPanel() {
                         </div>
 
                         <KasUtamaCard
-                            kasUtama={kasUtama}
-                            saldoAwal={saldoAwal}
-                            totalPemasukan={allTimePemasukan}
-                            totalPengeluaran={allTimePengeluaran}
-                            allPayments={allTimePaymentsData}
-                            allExpenses={allTimeExpensesData}
-                            allOtherIncomes={allTimeOtherIncomesData}
+                            kasUtama={blockKasUtama}
+                            saldoAwal={blockSaldoAwal}
+                            totalPemasukan={blockAllTimePemasukan}
+                            totalPengeluaran={blockAllTimePengeluaran}
+                            allPayments={blockAllTimePayments}
+                            allExpenses={blockAllTimeExpenses}
+                            allOtherIncomes={blockAllTimeOtherIncomes}
                             blockFilter={adminBlockFilter}
                             loading={kasLoading}
                             onViewDetail={() => setActiveTab('bukukas')}
                         />
 
                         <HeroStats
-                            saldo={kasUtama}
-                            saldoAwal={saldoAwal}
-                            totalPemasukanAllTime={allTimePemasukan}
-                            totalPengeluaranAllTime={allTimePengeluaran}
+                            saldo={blockKasUtama}
+                            saldoAwal={blockSaldoAwal}
+                            totalPemasukanAllTime={blockAllTimePemasukan}
+                            totalPengeluaranAllTime={blockAllTimePengeluaran}
                             pemasukan={filteredPemasukan}
                             pengeluaran={filteredPengeluaran}
                             totalWarga={totalWarga}
@@ -222,9 +250,10 @@ export default function AdminPanel() {
                             paidList={paidList}
                             unpaidList={unpaidList}
                             otherIncomes={filteredOtherIncomes}
-                            allOtherIncomes={allTimeOtherIncomesData}
-                            allPayments={allTimePaymentsData}
-                            allExpenses={allTimeExpensesData}
+                            allOtherIncomes={blockAllTimeOtherIncomes}
+                            allPayments={blockAllTimePayments}
+                            allExpenses={blockAllTimeExpenses}
+                            blockLabel={`Kas Utama Blok ${adminBlockFilter}`}
                         />
 
                         <div className="dashboard-grid-2">
@@ -259,10 +288,10 @@ export default function AdminPanel() {
                     selectedPeriod={selectedPeriod}
                     onPeriodChange={setSelectedPeriod}
                     blockFilter={adminBlockFilter}
-                    saldoAwal={saldoAwal}
-                    allPayments={allTimePaymentsData}
-                    allExpenses={allTimeExpensesData}
-                    allOtherIncomes={allTimeOtherIncomesData}
+                    saldoAwal={blockSaldoAwal}
+                    allPayments={blockAllTimePayments}
+                    allExpenses={blockAllTimeExpenses}
+                    allOtherIncomes={blockAllTimeOtherIncomes}
                     onDeletePayment={async (id) => {
                         try {
                             await deletePayment(id)
@@ -361,7 +390,7 @@ export default function AdminPanel() {
                         </div>
                         <OtherIncomeForm
                             blockFilter={adminBlockFilter}
-                            otherIncomes={allTimeOtherIncomesData}
+                            otherIncomes={blockAllTimeOtherIncomes}
                             onSuccess={() => {
                                 handleRefresh()
                             }}
@@ -388,8 +417,9 @@ export default function AdminPanel() {
                             </div>
                         </div>
                         <StarlinkReminder
-                            expenses={expenses}
+                            expenses={filteredExpenses}
                             selectedPeriod={{ month: selectedPeriod.bulan, year: selectedPeriod.tahun }}
+                            blockFilter={adminBlockFilter}
                             onRecordPayment={handleRefresh}
                         />
                         <ExpenseForm onSuccess={handleRefresh} expenses={allExpenses} blockFilter={adminBlockFilter} />
@@ -731,7 +761,7 @@ function BukuKasTab({
 
     const allTimeOtherIncomes = useMemo(() => {
         if (!blockFilter) return allOtherIncomes
-        return allOtherIncomes.filter(o => !o.block_id || o.block_id === blockFilter)
+        return allOtherIncomes.filter(o => o.block_id === blockFilter)
     }, [allOtherIncomes, blockFilter])
 
     // Choose data source based on view mode

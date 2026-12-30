@@ -157,7 +157,7 @@ export function useOtherIncomes(bulan, tahun) {
                 .order('tanggal', { ascending: false })
 
             if (blockId) {
-                query = query.or(`block_id.eq.${blockId},block_id.is.null`)
+                query = query.eq('block_id', blockId)
             }
 
             if (bulan && tahun) {
@@ -297,10 +297,7 @@ export function useAllTimeFinancials() {
                     if (e.block_id) return e.block_id === blockId
                     return false
                 })
-                otherIncomes = otherIncomes.filter(o => {
-                    if (!o.block_id) return true
-                    return o.block_id === blockId
-                })
+                otherIncomes = otherIncomes.filter(o => o.block_id === blockId)
             }
 
             setAllPayments(payments)
