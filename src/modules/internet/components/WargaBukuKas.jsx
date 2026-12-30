@@ -1,12 +1,18 @@
-// WargaBukuKas - Read-Only Complete Cash Ledger per Block for Residents
-import { useState, useMemo } from 'react'
+// WargaBukuKas - Premium Read-Only Cash Ledger per Block with Monthly Grouping & Rich Filters
+import { useState, useMemo, useEffect } from 'react'
 import {
     BookOpen,
     TrendingUp,
     TrendingDown,
     Wallet,
     Search,
-    Download
+    Download,
+    Calendar,
+    ChevronDown,
+    ChevronRight,
+    ArrowUpDown,
+    Filter,
+    ChevronsUpDown
 } from 'lucide-react'
 import { formatCurrency, formatDate, getMonthName } from '../utils/helpers'
 
@@ -19,21 +25,27 @@ export default function WargaBukuKas({
     saldoAwal = 0,
     loading = false
 }) {
-    const [viewMode, setViewMode] = useState('alltime') // 'alltime' | 'monthly'
+    const now = new Date()
+    const [scopeMode, setScopeMode] = useState('all') // 'all' | 'year' | 'month'
+    const [filterYear, setFilterYear] = useState(selectedPeriod?.tahun || now.getFullYear())
+    const [filterMonth, setFilterMonth] = useState(selectedPeriod?.bulan || (now.getMonth() + 1))
     const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'masuk' | 'keluar'
+    const [categoryFilter, setCategoryFilter] = useState('all')
+    const [sortOrder, setSortOrder] = useState('desc') // 'desc' (newest month first) | 'asc' (oldest first)
     const [searchTerm, setSearchTerm] = useState('')
+    const [collapsedMonths, setCollapsedMonths] = useState({})
 
-    const targetBulan = selectedPeriod?.bulan || (new Date().getMonth() + 1)
-    const targetTahun = selectedPeriod?.tahun || new Date().getFullYear()
-    const monthLabel = `${getMonthName(targetBulan)} ${targetTahun}`
+    useEffect(() => {
+        if (selectedPeriod?.tahun) setFilterYear(selectedPeriod.tahun)
+        if (selectedPeriod?.bulan) setFilterMonth(selectedPeriod.bulan)
+    }, [selectedPeriod?.tahun, selectedPeriod?.bulan])
+
     const initialBalance = typeof saldoAwal === 'number' && saldoAwal > 0 ? saldoAwal : 0
+    const isBlockB = blockId === 'B'
 
     // Strict block isolation (Blok A and Blok B never mixed)
     const blockPayments = useMemo(() => {
-        return allPayments.filter((p) => {
-            const b = p.resident?.blok_rumah?.charAt(0)?.toUpperCase()
-            return b === blockId
-        })
+        return allPayments.filter((p) => p.resident?.blok_rumah?.charAt(0)?.toUpperCase() === blockId)
     }, [allPayments, blockId])
 
     const blockExpenses = useMemo(() => {
@@ -44,60 +56,77 @@ export default function WargaBukuKas({
         return allOtherIncomes.filter((o) => o.block_id === blockId)
     }, [allOtherIncomes, blockId])
 
-    // Build complete chronological ledger first so running saldo per row is always exact
+    // Build complete chronological ledger first so historical running balance per row is exact
     const fullLedger = useMemo(() => {
         const entries = []
 
         blockPayments.forEach((p) => {
             const nama = p.resident?.nama_warga || p.residents?.nama_warga || 'Warga'
             const blok = p.resident?.blok_rumah || p.residents?.blok_rumah || '-'
+            const m = Number(p.bulan)
+            const y = Number(p.tahun)
             entries.push({
                 id: `pay-${p.id}`,
                 type: 'masuk',
                 tanggal: p.tanggal_bayar,
-                kategori: `Iuran ${getMonthName(p.bulan)} ${p.tahun}`,
+                kategori: 'Iuran Warga',
+                subLabel: `Iuran ${getMonthName(m)} ${y}`,
                 keterangan: `Iuran Internet — ${nama} (${blok})`,
                 debit: Number(p.nominal || 0),
                 kredit: 0,
-                bulan: p.bulan,
-                tahun: p.tahun,
+                bulan: m,
+                tahun: y,
+                monthKey: `${y}-${String(m).padStart(2, '0')}`,
                 receiptUrl: p.receipt_url_pdf || null
             })
         })
 
         blockOtherIncomes.forEach((o) => {
             const d = new Date(o.tanggal)
+            const m = d.getMonth() + 1
+            const y = d.getFullYear()
             entries.push({
                 id: `inc-${o.id}`,
                 type: 'masuk',
                 tanggal: o.tanggal,
                 kategori: o.kategori || 'Pemasukan Lain',
+                subLabel: o.kategori || 'Pemasukan Lain',
                 keterangan: o.keterangan || o.kategori || 'Pemasukan Kas',
                 debit: Number(o.nominal || 0),
                 kredit: 0,
-                bulan: d.getMonth() + 1,
-                tahun: d.getFullYear(),
+                bulan: m,
+                tahun: y,
+                monthKey: `${y}-${String(m).padStart(2, '0')}`,
                 receiptUrl: null
             })
         })
 
         blockExpenses.forEach((e) => {
             const d = new Date(e.tanggal)
+            const m = d.getMonth() + 1
+            const y = d.getFullYear()
             entries.push({
                 id: `exp-${e.id}`,
                 type: 'keluar',
                 tanggal: e.tanggal,
                 kategori: e.kategori || 'Operasional',
+                subLabel: e.kategori || 'Operasional',
                 keterangan: e.keterangan || e.kategori || 'Pengeluaran Kas',
                 debit: 0,
                 kredit: Number(e.nominal || 0),
-                bulan: d.getMonth() + 1,
-                tahun: d.getFullYear(),
+                bulan: m,
+                tahun: y,
+                monthKey: `${y}-${String(m).padStart(2, '0')}`,
                 receiptUrl: null
             })
         })
 
-        entries.sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal))
+        // Sort chronologically (oldest -> newest) for accurate running balance
+        entries.sort((a, b) => {
+            const diff = new Date(a.tanggal) - new Date(b.tanggal)
+            if (diff !== 0) return diff
+            return a.type === 'masuk' && b.type === 'keluar' ? -1 : 0
+        })
 
         if (initialBalance > 0) {
             entries.unshift({
@@ -105,11 +134,13 @@ export default function WargaBukuKas({
                 type: 'masuk',
                 tanggal: '2026-01-01',
                 kategori: 'Saldo Awal',
+                subLabel: 'Saldo Awal',
                 keterangan: `Saldo Kas Awal — Blok ${blockId}`,
                 debit: initialBalance,
                 kredit: 0,
                 bulan: 1,
                 tahun: 2026,
+                monthKey: '2026-01',
                 receiptUrl: null
             })
         }
@@ -123,77 +154,228 @@ export default function WargaBukuKas({
         return entries
     }, [blockPayments, blockOtherIncomes, blockExpenses, initialBalance, blockId])
 
-    // Scope by selected viewMode ('alltime' vs 'monthly')
-    const periodEntries = useMemo(() => {
-        if (viewMode === 'alltime') return fullLedger
-        return fullLedger.filter((e) => e.bulan === targetBulan && e.tahun === targetTahun)
-    }, [fullLedger, viewMode, targetBulan, targetTahun])
+    // Dynamic options for year and category filters
+    const availableYears = useMemo(() => {
+        const set = new Set(fullLedger.map((e) => e.tahun))
+        if (set.size === 0) set.add(now.getFullYear())
+        return Array.from(set).sort((a, b) => b - a)
+    }, [fullLedger])
 
-    const periodMasuk = useMemo(
-        () => periodEntries.reduce((sum, e) => sum + e.debit, 0),
-        [periodEntries]
-    )
-    const periodKeluar = useMemo(
-        () => periodEntries.reduce((sum, e) => sum + e.kredit, 0),
-        [periodEntries]
-    )
-    const periodSaldo = useMemo(() => {
-        if (viewMode === 'alltime') return periodMasuk - periodKeluar
-        // In monthly mode, show ending running balance of that period if rows exist
-        return periodEntries.length > 0
-            ? periodEntries[periodEntries.length - 1].saldo
-            : 0
-    }, [viewMode, periodMasuk, periodKeluar, periodEntries])
+    const availableCategories = useMemo(() => {
+        const set = new Set(fullLedger.map((e) => e.kategori).filter(Boolean))
+        return Array.from(set).sort()
+    }, [fullLedger])
 
-    // Apply type filter & search (newest-first optional? Keep chronological for Buku Kas readability!)
-    const visibleEntries = useMemo(() => {
+    // Scope by selected time range (all / year / month)
+    const scopedEntries = useMemo(() => {
+        if (scopeMode === 'year') {
+            return fullLedger.filter((e) => e.tahun === Number(filterYear))
+        }
+        if (scopeMode === 'month') {
+            return fullLedger.filter(
+                (e) => e.tahun === Number(filterYear) && e.bulan === Number(filterMonth)
+            )
+        }
+        return fullLedger
+    }, [fullLedger, scopeMode, filterYear, filterMonth])
+
+    const scopeMasuk = useMemo(
+        () => scopedEntries.reduce((sum, e) => sum + e.debit, 0),
+        [scopedEntries]
+    )
+    const scopeKeluar = useMemo(
+        () => scopedEntries.reduce((sum, e) => sum + e.kredit, 0),
+        [scopedEntries]
+    )
+    const scopeEndingSaldo = useMemo(() => {
+        if (scopedEntries.length === 0) return 0
+        return scopedEntries[scopedEntries.length - 1].saldo
+    }, [scopedEntries])
+
+    // Apply type, category, and search filters
+    const filteredEntries = useMemo(() => {
         const term = searchTerm.trim().toLowerCase()
-        return periodEntries.filter((e) => {
+        return scopedEntries.filter((e) => {
             if (typeFilter !== 'all' && e.type !== typeFilter) return false
+            if (categoryFilter !== 'all' && e.kategori !== categoryFilter) return false
             if (!term) return true
             return (
                 e.keterangan.toLowerCase().includes(term) ||
-                e.kategori.toLowerCase().includes(term)
+                e.kategori.toLowerCase().includes(term) ||
+                e.subLabel.toLowerCase().includes(term)
             )
         })
-    }, [periodEntries, typeFilter, searchTerm])
+    }, [scopedEntries, typeFilter, categoryFilter, searchTerm])
 
-    const masukCount = periodEntries.filter((e) => e.type === 'masuk').length
-    const keluarCount = periodEntries.filter((e) => e.type === 'keluar').length
+    // Group entries into monthly sections with per-month summary
+    const monthGroups = useMemo(() => {
+        // Compute true ending saldo per month from fullLedger so month summary always shows real closing balance
+        const monthClosingSaldo = new Map()
+        fullLedger.forEach((e) => {
+            monthClosingSaldo.set(e.monthKey, e.saldo)
+        })
+
+        const groupMap = new Map()
+        filteredEntries.forEach((entry) => {
+            if (!groupMap.has(entry.monthKey)) {
+                groupMap.set(entry.monthKey, {
+                    key: entry.monthKey,
+                    bulan: entry.bulan,
+                    tahun: entry.tahun,
+                    label: `${getMonthName(entry.bulan)} ${entry.tahun}`,
+                    items: [],
+                    masuk: 0,
+                    keluar: 0,
+                    closingSaldo: monthClosingSaldo.get(entry.monthKey) ?? 0
+                })
+            }
+            const g = groupMap.get(entry.monthKey)
+            g.items.push(entry)
+            g.masuk += entry.debit
+            g.keluar += entry.kredit
+        })
+
+        const sortedGroups = Array.from(groupMap.values()).sort((a, b) =>
+            sortOrder === 'desc' ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)
+        )
+
+        sortedGroups.forEach((g) => {
+            if (sortOrder === 'desc') {
+                g.items = [...g.items].reverse()
+            }
+        })
+
+        return sortedGroups
+    }, [filteredEntries, fullLedger, sortOrder])
+
+    const masukCount = scopedEntries.filter((e) => e.type === 'masuk').length
+    const keluarCount = scopedEntries.filter((e) => e.type === 'keluar').length
+
+    const scopeSubtitle =
+        scopeMode === 'all'
+            ? `Catatan lengkap uang masuk, keluar & saldo berjalan Blok ${blockId} — Semua Waktu`
+            : scopeMode === 'year'
+                ? `Catatan transaksi Blok ${blockId} sepanjang tahun ${filterYear}`
+                : `Catatan transaksi Blok ${blockId} periode ${getMonthName(Number(filterMonth))} ${filterYear}`
+
+    const toggleMonth = (key) => {
+        setCollapsedMonths((prev) => ({ ...prev, [key]: !prev[key] }))
+    }
+
+    const allCollapsed =
+        monthGroups.length > 0 && monthGroups.every((g) => Boolean(collapsedMonths[g.key]))
+
+    const toggleAllMonths = () => {
+        if (allCollapsed) {
+            setCollapsedMonths({})
+        } else {
+            const next = {}
+            monthGroups.forEach((g) => { next[g.key] = true })
+            setCollapsedMonths(next)
+        }
+    }
+
+    const hasActiveSubFilter = typeFilter !== 'all' || categoryFilter !== 'all' || searchTerm.trim() !== ''
 
     return (
-        <section className="card mt-4 warga-bukukas-section" aria-label={`Buku Kas Blok ${blockId}`}>
-            {/* Header */}
+        <section
+            className={`card mt-4 warga-bukukas-section ${isBlockB ? 'theme-blok-b' : 'theme-blok-a'}`}
+            aria-label={`Buku Kas Blok ${blockId}`}
+        >
+            {/* Header + Time Scope Pills */}
             <div className="warga-bukukas-header">
-                <div>
-                    <h3 className="card-title" style={{ marginBottom: '4px' }}>
-                        <BookOpen size={20} />
-                        Buku Kas Internet — Blok {blockId}
-                    </h3>
-                    <p className="text-muted" style={{ fontSize: '0.85rem', margin: 0 }}>
-                        {viewMode === 'alltime'
-                            ? `Catatan lengkap uang masuk, pengeluaran & saldo berjalan Blok ${blockId} (Semua Waktu)`
-                            : `Catatan transaksi uang masuk & keluar Blok ${blockId} periode ${monthLabel}`}
-                    </p>
+                <div className="warga-bukukas-title-block">
+                    <div className="warga-bukukas-title-row">
+                        <span className={`warga-bukukas-icon ${isBlockB ? 'is-blue' : 'is-emerald'}`}>
+                            <BookOpen size={18} />
+                        </span>
+                        <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <h3 className="card-title" style={{ margin: 0 }}>
+                                    Buku Kas Internet — Blok {blockId}
+                                </h3>
+                                <span className={`warga-blok-chip ${isBlockB ? 'is-blue' : 'is-emerald'}`}>
+                                    Khusus Blok {blockId}
+                                </span>
+                            </div>
+                            <p className="text-muted" style={{ fontSize: '0.84rem', margin: '3px 0 0' }}>
+                                {scopeSubtitle}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
-                <div className="bukukas-view-toggle">
+                <div className="bukukas-view-toggle" role="tablist" aria-label="Rentang waktu buku kas">
                     <button
                         type="button"
-                        className={`bukukas-view-btn ${viewMode === 'alltime' ? 'active' : ''}`}
-                        onClick={() => setViewMode('alltime')}
+                        role="tab"
+                        aria-selected={scopeMode === 'all'}
+                        className={`bukukas-view-btn ${scopeMode === 'all' ? 'active' : ''}`}
+                        onClick={() => setScopeMode('all')}
                     >
                         Semua Waktu
                     </button>
                     <button
                         type="button"
-                        className={`bukukas-view-btn ${viewMode === 'monthly' ? 'active' : ''}`}
-                        onClick={() => setViewMode('monthly')}
+                        role="tab"
+                        aria-selected={scopeMode === 'year'}
+                        className={`bukukas-view-btn ${scopeMode === 'year' ? 'active' : ''}`}
+                        onClick={() => setScopeMode('year')}
                     >
-                        {monthLabel}
+                        Per Tahun
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={scopeMode === 'month'}
+                        className={`bukukas-view-btn ${scopeMode === 'month' ? 'active' : ''}`}
+                        onClick={() => setScopeMode('month')}
+                    >
+                        Per Bulan
                     </button>
                 </div>
             </div>
+
+            {/* Period Sub-Selectors (when Per Tahun or Per Bulan selected) */}
+            {scopeMode !== 'all' && (
+                <div className="warga-period-bar">
+                    <div className="warga-period-group">
+                        <span className="warga-period-label">
+                            <Calendar size={14} /> Tahun:
+                        </span>
+                        <div className="warga-year-pills">
+                            {availableYears.map((y) => (
+                                <button
+                                    key={y}
+                                    type="button"
+                                    className={`warga-year-pill ${Number(filterYear) === y ? 'active' : ''}`}
+                                    onClick={() => setFilterYear(y)}
+                                >
+                                    {y}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {scopeMode === 'month' && (
+                        <div className="warga-period-group">
+                            <span className="warga-period-label">Bulan:</span>
+                            <select
+                                className="warga-select"
+                                value={filterMonth}
+                                onChange={(e) => setFilterMonth(Number(e.target.value))}
+                                aria-label="Pilih bulan"
+                            >
+                                {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                                    <option key={m} value={m}>
+                                        {getMonthName(m)}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Summary Cards */}
             <div className="bukukas-summary" style={{ marginTop: 'var(--space-md)' }}>
@@ -201,38 +383,36 @@ export default function WargaBukuKas({
                     <TrendingUp size={20} />
                     <div>
                         <span className="bukukas-summary-label">
-                            {viewMode === 'alltime' ? 'Total Masuk' : `Masuk (${monthLabel})`}
+                            {scopeMode === 'all' ? 'Total Uang Masuk' : 'Uang Masuk (Periode)'}
                         </span>
-                        <span className="bukukas-summary-value">{formatCurrency(periodMasuk)}</span>
+                        <span className="bukukas-summary-value">{formatCurrency(scopeMasuk)}</span>
                     </div>
                 </div>
                 <div className="bukukas-summary-card keluar">
                     <TrendingDown size={20} />
                     <div>
                         <span className="bukukas-summary-label">
-                            {viewMode === 'alltime' ? 'Total Keluar' : `Keluar (${monthLabel})`}
+                            {scopeMode === 'all' ? 'Total Uang Keluar' : 'Uang Keluar (Periode)'}
                         </span>
-                        <span className="bukukas-summary-value">{formatCurrency(periodKeluar)}</span>
+                        <span className="bukukas-summary-value">{formatCurrency(scopeKeluar)}</span>
                     </div>
                 </div>
                 <div className="bukukas-summary-card saldo">
                     <Wallet size={20} />
                     <div>
                         <span className="bukukas-summary-label">
-                            {viewMode === 'alltime'
+                            {scopeMode === 'all'
                                 ? `Saldo Kas Blok ${blockId}`
-                                : `Saldo s/d ${monthLabel}`}
+                                : `Saldo Akhir Periode`}
                         </span>
                         <span className="bukukas-summary-value">
-                            {viewMode === 'monthly' && periodEntries.length === 0
-                                ? formatCurrency(periodMasuk - periodKeluar)
-                                : formatCurrency(periodSaldo)}
+                            {formatCurrency(scopeMode === 'all' ? scopeMasuk - scopeKeluar : scopeEndingSaldo)}
                         </span>
                     </div>
                 </div>
             </div>
 
-            {/* Filter & Search Toolbar */}
+            {/* Rich Filter & Search Toolbar */}
             <div className="warga-bukukas-toolbar">
                 <div className="warga-bukukas-filters">
                     <button
@@ -240,7 +420,7 @@ export default function WargaBukuKas({
                         className={`warga-filter-chip ${typeFilter === 'all' ? 'active' : ''}`}
                         onClick={() => setTypeFilter('all')}
                     >
-                        Semua ({periodEntries.length})
+                        Semua ({scopedEntries.length})
                     </button>
                     <button
                         type="button"
@@ -258,151 +438,237 @@ export default function WargaBukuKas({
                     </button>
                 </div>
 
-                <div className="bukukas-search" style={{ marginBottom: 0, flex: '1 1 220px', maxWidth: '320px' }}>
-                    <Search size={16} />
-                    <input
-                        type="text"
-                        placeholder="Cari nama, blok, atau transaksi..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                <div className="warga-bukukas-controls">
+                    <div className="warga-select-wrap">
+                        <Filter size={14} />
+                        <select
+                            className="warga-select"
+                            value={categoryFilter}
+                            onChange={(e) => setCategoryFilter(e.target.value)}
+                            aria-label="Filter kategori"
+                        >
+                            <option value="all">Semua Kategori</option>
+                            {availableCategories.map((cat) => (
+                                <option key={cat} value={cat}>{cat}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="warga-ctrl-btn"
+                        onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                        title="Ubah urutan bulan & transaksi"
+                    >
+                        <ArrowUpDown size={14} />
+                        <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
+                    </button>
+
+                    {monthGroups.length > 1 && (
+                        <button
+                            type="button"
+                            className="warga-ctrl-btn"
+                            onClick={toggleAllMonths}
+                            title={allCollapsed ? 'Buka semua bulan' : 'Lipat semua bulan'}
+                        >
+                            <ChevronsUpDown size={14} />
+                            <span>{allCollapsed ? 'Buka Semua' : 'Lipat Semua'}</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {/* Ledger Content */}
+            {/* Search Input */}
+            <div className="bukukas-search" style={{ marginBottom: 'var(--space-md)' }}>
+                <Search size={16} />
+                <input
+                    type="text"
+                    placeholder={`Cari transaksi Blok ${blockId} (nama warga, blok, Starlink, dll)...`}
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+            </div>
+
+            {/* Ledger Content Grouped by Month */}
             {loading ? (
                 <div className="bukukas-empty">
                     <p>Memuat buku kas Blok {blockId}...</p>
                 </div>
-            ) : visibleEntries.length === 0 ? (
+            ) : monthGroups.length === 0 ? (
                 <div className="bukukas-empty">
                     <BookOpen size={36} />
                     <p>Belum ada transaksi yang sesuai filter di periode ini.</p>
                 </div>
             ) : (
-                <>
-                    {/* Desktop Table */}
-                    <div className="bukukas-table-wrapper">
-                        <table className="bukukas-table">
-                            <thead>
-                                <tr>
-                                    <th>No</th>
-                                    <th>Tanggal</th>
-                                    <th>Kategori</th>
-                                    <th>Keterangan</th>
-                                    <th className="text-right">Masuk (Debit)</th>
-                                    <th className="text-right">Keluar (Kredit)</th>
-                                    <th className="text-right">Saldo</th>
-                                    <th>Bukti</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {visibleEntries.map((entry, idx) => (
-                                    <tr key={entry.id} className={entry.type === 'masuk' ? 'row-masuk' : 'row-keluar'}>
-                                        <td className="text-muted">{idx + 1}</td>
-                                        <td className="bukukas-date">{formatDate(entry.tanggal)}</td>
-                                        <td>
-                                            <span className="warga-kat-pill">{entry.kategori}</span>
-                                        </td>
-                                        <td>
-                                            <div className="bukukas-ket">
-                                                <span className={`bukukas-badge ${entry.type}`}>
-                                                    {entry.type === 'masuk' ? '↑' : '↓'}
-                                                </span>
-                                                <span>{entry.keterangan}</span>
-                                            </div>
-                                        </td>
-                                        <td className="text-right text-success" style={{ fontWeight: entry.debit ? 700 : 400 }}>
-                                            {entry.debit ? formatCurrency(entry.debit) : '-'}
-                                        </td>
-                                        <td className="text-right text-danger" style={{ fontWeight: entry.kredit ? 700 : 400 }}>
-                                            {entry.kredit ? formatCurrency(entry.kredit) : '-'}
-                                        </td>
-                                        <td
-                                            className="text-right"
-                                            style={{ fontWeight: 700, color: entry.saldo >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}
-                                        >
-                                            {formatCurrency(entry.saldo)}
-                                        </td>
-                                        <td>
-                                            {entry.receiptUrl ? (
-                                                <a
-                                                    href={entry.receiptUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="warga-pdf-link"
-                                                    title="Unduh Kwitansi PDF"
-                                                >
-                                                    <Download size={13} />
-                                                    PDF
-                                                </a>
-                                            ) : (
-                                                <span className="text-muted" style={{ fontSize: '0.75rem' }}>-</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colSpan={4} style={{ fontWeight: 700 }}>
-                                        TOTAL ({visibleEntries.length} transaksi)
-                                    </td>
-                                    <td className="text-right text-success" style={{ fontWeight: 800 }}>
-                                        {formatCurrency(visibleEntries.reduce((s, e) => s + e.debit, 0))}
-                                    </td>
-                                    <td className="text-right text-danger" style={{ fontWeight: 800 }}>
-                                        {formatCurrency(visibleEntries.reduce((s, e) => s + e.kredit, 0))}
-                                    </td>
-                                    <td
-                                        className="text-right"
-                                        style={{ fontWeight: 800, color: periodSaldo >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}
-                                    >
-                                        {formatCurrency(visibleEntries[visibleEntries.length - 1]?.saldo ?? 0)}
-                                    </td>
-                                    <td></td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
+                <div className="warga-month-groups">
+                    {monthGroups.map((group) => {
+                        const isCollapsed = Boolean(collapsedMonths[group.key])
+                        const netMonth = group.masuk - group.keluar
 
-                    {/* Mobile Cards */}
-                    <div className="bukukas-mobile-list">
-                        {visibleEntries.map((entry) => (
-                            <div key={`${entry.id}-m`} className={`bukukas-mobile-item ${entry.type}`}>
-                                <div className="bukukas-mobile-top">
-                                    <span className={`bukukas-badge ${entry.type}`}>
-                                        {entry.type === 'masuk' ? '↑ Masuk' : '↓ Keluar'}
-                                    </span>
-                                    <span className="bukukas-mobile-date">{formatDate(entry.tanggal)}</span>
-                                </div>
-                                <div className="warga-mobile-kat">{entry.kategori}</div>
-                                <p className="bukukas-mobile-ket">{entry.keterangan}</p>
-                                <div className="bukukas-mobile-bottom">
-                                    <span className={`bukukas-mobile-amount ${entry.type}`}>
-                                        {entry.type === 'masuk' ? '+' : '-'}
-                                        {formatCurrency(entry.type === 'masuk' ? entry.debit : entry.kredit)}
-                                    </span>
-                                    <div className="warga-mobile-right">
-                                        <span className="warga-mobile-saldo">
-                                            Saldo: <strong>{formatCurrency(entry.saldo)}</strong>
+                        return (
+                            <div key={group.key} className="warga-month-block">
+                                {/* Distinct Monthly Divider Header */}
+                                <button
+                                    type="button"
+                                    className="warga-month-divider"
+                                    onClick={() => toggleMonth(group.key)}
+                                    aria-expanded={!isCollapsed}
+                                >
+                                    <div className="warga-month-left">
+                                        <span className="warga-month-chevron">
+                                            {isCollapsed ? <ChevronRight size={17} /> : <ChevronDown size={17} />}
                                         </span>
-                                        {entry.receiptUrl && (
-                                            <a
-                                                href={entry.receiptUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="warga-pdf-link"
-                                            >
-                                                <Download size={12} /> PDF
-                                            </a>
+                                        <Calendar size={15} className="warga-month-cal" />
+                                        <span className="warga-month-name">{group.label}</span>
+                                        <span className="warga-month-count">{group.items.length} transaksi</span>
+                                    </div>
+
+                                    <div className="warga-month-metrics">
+                                        <span className="warga-mm masuk">
+                                            Masuk <strong>+{formatCurrency(group.masuk)}</strong>
+                                        </span>
+                                        <span className="warga-mm keluar">
+                                            Keluar <strong>-{formatCurrency(group.keluar)}</strong>
+                                        </span>
+                                        <span className={`warga-mm net ${netMonth >= 0 ? 'pos' : 'neg'}`}>
+                                            Selisih <strong>{netMonth >= 0 ? '+' : ''}{formatCurrency(netMonth)}</strong>
+                                        </span>
+                                        {!hasActiveSubFilter && (
+                                            <span className="warga-mm closing">
+                                                Saldo Akhir <strong>{formatCurrency(group.closingSaldo)}</strong>
+                                            </span>
                                         )}
                                     </div>
-                                </div>
+                                </button>
+
+                                {!isCollapsed && (
+                                    <>
+                                        {/* Desktop Table for this Month */}
+                                        <div className="bukukas-table-wrapper warga-month-table-wrap">
+                                            <table className="bukukas-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th style={{ width: '44px' }}>No</th>
+                                                        <th style={{ width: '115px' }}>Tanggal</th>
+                                                        <th style={{ width: '130px' }}>Kategori</th>
+                                                        <th>Keterangan</th>
+                                                        <th className="text-right" style={{ width: '125px' }}>Masuk</th>
+                                                        <th className="text-right" style={{ width: '125px' }}>Keluar</th>
+                                                        <th className="text-right" style={{ width: '135px' }}>Saldo</th>
+                                                        <th style={{ width: '68px' }}>Bukti</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {group.items.map((entry, idx) => (
+                                                        <tr key={entry.id} className={entry.type === 'masuk' ? 'row-masuk' : 'row-keluar'}>
+                                                            <td className="text-muted">{idx + 1}</td>
+                                                            <td className="bukukas-date">{formatDate(entry.tanggal)}</td>
+                                                            <td>
+                                                                <span className="warga-kat-pill">{entry.subLabel}</span>
+                                                            </td>
+                                                            <td>
+                                                                <div className="bukukas-ket">
+                                                                    <span className={`bukukas-badge ${entry.type}`}>
+                                                                        {entry.type === 'masuk' ? '↑' : '↓'}
+                                                                    </span>
+                                                                    <span>{entry.keterangan}</span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="text-right text-success" style={{ fontWeight: entry.debit ? 700 : 400 }}>
+                                                                {entry.debit ? formatCurrency(entry.debit) : '-'}
+                                                            </td>
+                                                            <td className="text-right text-danger" style={{ fontWeight: entry.kredit ? 700 : 400 }}>
+                                                                {entry.kredit ? formatCurrency(entry.kredit) : '-'}
+                                                            </td>
+                                                            <td
+                                                                className="text-right"
+                                                                style={{ fontWeight: 700, color: entry.saldo >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}
+                                                            >
+                                                                {formatCurrency(entry.saldo)}
+                                                            </td>
+                                                            <td>
+                                                                {entry.receiptUrl ? (
+                                                                    <a
+                                                                        href={entry.receiptUrl}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="warga-pdf-link"
+                                                                        title="Unduh Kwitansi PDF"
+                                                                    >
+                                                                        <Download size={12} /> PDF
+                                                                    </a>
+                                                                ) : (
+                                                                    <span className="text-muted" style={{ fontSize: '0.75rem' }}>-</span>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                                <tfoot>
+                                                    <tr>
+                                                        <td colSpan={4} style={{ fontWeight: 700 }}>
+                                                            Subtotal {group.label} ({group.items.length} transaksi)
+                                                        </td>
+                                                        <td className="text-right text-success" style={{ fontWeight: 800 }}>
+                                                            {formatCurrency(group.masuk)}
+                                                        </td>
+                                                        <td className="text-right text-danger" style={{ fontWeight: 800 }}>
+                                                            {formatCurrency(group.keluar)}
+                                                        </td>
+                                                        <td
+                                                            className="text-right"
+                                                            style={{ fontWeight: 800, color: group.closingSaldo >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}
+                                                        >
+                                                            {hasActiveSubFilter ? '-' : formatCurrency(group.closingSaldo)}
+                                                        </td>
+                                                        <td></td>
+                                                    </tr>
+                                                </tfoot>
+                                            </table>
+                                        </div>
+
+                                        {/* Mobile Card List for this Month */}
+                                        <div className="bukukas-mobile-list warga-month-mobile-wrap">
+                                            {group.items.map((entry) => (
+                                                <div key={`${entry.id}-m`} className={`bukukas-mobile-item ${entry.type}`}>
+                                                    <div className="bukukas-mobile-top">
+                                                        <span className={`bukukas-badge ${entry.type}`}>
+                                                            {entry.type === 'masuk' ? '↑ Masuk' : '↓ Keluar'}
+                                                        </span>
+                                                        <span className="bukukas-mobile-date">{formatDate(entry.tanggal)}</span>
+                                                    </div>
+                                                    <div className="warga-mobile-kat">{entry.subLabel}</div>
+                                                    <p className="bukukas-mobile-ket">{entry.keterangan}</p>
+                                                    <div className="bukukas-mobile-bottom">
+                                                        <span className={`bukukas-mobile-amount ${entry.type}`}>
+                                                            {entry.type === 'masuk' ? '+' : '-'}
+                                                            {formatCurrency(entry.type === 'masuk' ? entry.debit : entry.kredit)}
+                                                        </span>
+                                                        <div className="warga-mobile-right">
+                                                            <span className="warga-mobile-saldo">
+                                                                Saldo: <strong>{formatCurrency(entry.saldo)}</strong>
+                                                            </span>
+                                                            {entry.receiptUrl && (
+                                                                <a
+                                                                    href={entry.receiptUrl}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="warga-pdf-link"
+                                                                >
+                                                                    <Download size={12} /> PDF
+                                                                </a>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
                             </div>
-                        ))}
-                    </div>
-                </>
+                        )
+                    })}
+                </div>
             )}
         </section>
     )
