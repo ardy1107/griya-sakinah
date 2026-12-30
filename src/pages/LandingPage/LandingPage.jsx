@@ -286,9 +286,9 @@ const LandingPage = () => {
                             >
                                 Tentang Portal
                             </a>
-                            {activeSession && (
+                            <div className="gs-drawer-divider" />
+                            {activeSession ? (
                                 <>
-                                    <div className="gs-drawer-divider" />
                                     <Link
                                         to={dashboardRoute}
                                         className="gs-drawer-action is-primary"
@@ -306,6 +306,15 @@ const LandingPage = () => {
                                         <span>Keluar dari Sesi</span>
                                     </button>
                                 </>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="gs-drawer-action is-primary"
+                                    onClick={openLoginModal}
+                                >
+                                    <LogIn size={18} aria-hidden="true" />
+                                    <span>Login Admin / Pengurus</span>
+                                </button>
                             )}
                         </div>
                     </div>
