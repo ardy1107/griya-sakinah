@@ -8,7 +8,7 @@ import TrendChart from '../components/TrendChart'
 import ProgressBar from '../components/ProgressBar'
 import PeriodPicker from '../components/PeriodPicker'
 import PaymentInfoCard from '../components/PaymentInfoCard'
-import WargaKasUtamaCard from '../components/WargaKasUtamaCard'
+import WargaBukuKas from '../components/WargaBukuKas'
 import { useFinancialSummary, usePaymentStatus, useResidents, useAllTimeFinancials } from '../hooks/useSupabase'
 import { getMonthName } from '../utils/helpers'
 import { useBlock } from '../context/BlockContext'
@@ -110,7 +110,18 @@ export default function DashboardBlokB() {
         {/* 4. Status Grid - Interaktif & Mobile-Friendly */}
         <StatusGrid selectedPeriod={selectedPeriod} blockFilter="B" />
 
-        {/* 5. Payment Info Card - Blok B specific (rekening Mandiri) */}
+        {/* 5. Buku Kas Lengkap Blok B (Read-Only) */}
+        <WargaBukuKas
+          blockId="B"
+          selectedPeriod={selectedPeriod}
+          allPayments={allTimePaymentsData}
+          allExpenses={allTimeExpensesData}
+          allOtherIncomes={allTimeOtherIncomesData}
+          saldoAwal={saldoAwal}
+          loading={kasLoading}
+        />
+
+        {/* 6. Payment Info Card - Blok B specific (rekening Mandiri) */}
         <PaymentInfoCard blockId="B" />
       </main>
 
