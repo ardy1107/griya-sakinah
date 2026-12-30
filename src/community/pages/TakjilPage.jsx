@@ -1,12 +1,12 @@
 /**
  * Jadwal Program Buka Puasa - Musholla As Sakinah
- * Ramadhan 1447 H / 2026 M
- * Data fetched from Supabase (real-time updates)
+ * Ramadhan 1447 H / 2026 M (supports multi-year editions)
+ * Data fetched from Supabase (Musholla instance)
  */
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Printer, Loader2, WifiOff } from 'lucide-react';
-import { supabaseMusholla as supabase } from '../../lib/supabaseMusholla';
+import { ArrowLeft, Printer, Loader2, WifiOff, Shield } from 'lucide-react';
+import { fetchTakjilSchedule, parseLocalDate } from '../../services/communityService';
 import './TakjilPage.css';
 
 import ttdSekretaris from '../../assets/signatures/Pak Ardy.jpeg';
@@ -23,85 +23,89 @@ const COL_HEADERS = [
 
 // Fallback hardcoded data in case Supabase is unavailable
 const FALLBACK_DATA = [
-    { no: 1, tanggal: 'Kamis, 19 Feb', tanggal_date: '2026-02-19', nasi1_nama: 'Pak Hasyid', nasi1_blok: 'B-1', nasi2_nama: 'Pak Arif', nasi2_blok: 'A-9', takjil_nama: 'Ibu Mariani', takjil_blok: 'B-5', minuman_nama: 'Pak Azzemy', minuman_blok: 'A-4' },
-    { no: 2, tanggal: 'Jumat, 20 Feb', tanggal_date: '2026-02-20', nasi1_nama: 'Pak Juliansyah', nasi1_blok: 'B-6', nasi2_nama: 'Pak Alvin', nasi2_blok: 'A-3', takjil_nama: 'Pak Denny S.', takjil_blok: 'B-11', minuman_nama: 'Pak Tarmiji', minuman_blok: 'A-5' },
-    { no: 3, tanggal: 'Sabtu, 21 Feb', tanggal_date: '2026-02-21', nasi1_nama: 'Pak Narto', nasi1_blok: 'A-2', nasi2_nama: 'Pak Steven H.', nasi2_blok: 'B-16', takjil_nama: 'Pak Sugianto', takjil_blok: 'A-17', minuman_nama: 'Pak Gilang A.', minuman_blok: 'B-12' },
-    { no: 4, tanggal: 'Minggu, 22 Feb', tanggal_date: '2026-02-22', nasi1_nama: 'Pak Ardy', nasi1_blok: 'A-18', nasi2_nama: 'Pak Jumberi', nasi2_blok: 'B-10', takjil_nama: 'Pak Indra', takjil_blok: 'A-6', minuman_nama: "Pak M. Rifa'i", minuman_blok: 'B-8' },
-    { no: 5, tanggal: 'Senin, 23 Feb', tanggal_date: '2026-02-23', nasi1_nama: 'Pak Galih', nasi1_blok: 'B-2', nasi2_nama: 'Pak Andy S.W.', nasi2_blok: 'A-16', takjil_nama: 'Pak Fadli', takjil_blok: 'A-1', minuman_nama: 'Pak Alpi', minuman_blok: 'B-3' },
-    { no: 6, tanggal: 'Selasa, 24 Feb', tanggal_date: '2026-02-24', nasi1_nama: 'Ust Mujennih', nasi1_blok: 'A-11', nasi2_nama: 'Mama Risky', nasi2_blok: 'Kav', takjil_nama: 'Ibu Kamariah', takjil_blok: 'B-4', minuman_nama: 'Pak Ramadhani', minuman_blok: 'B-7' },
-    { no: 7, tanggal: 'Rabu, 25 Feb', tanggal_date: '2026-02-25', nasi1_nama: 'Pak Bagus P.', nasi1_blok: 'B-9', nasi2_nama: 'Pak Ahmad E.', nasi2_blok: 'A-13', takjil_nama: 'Pak Steven H.', takjil_blok: 'B-16', minuman_nama: 'Pak Yudi', minuman_blok: 'A-15' },
-    { no: 8, tanggal: 'Kamis, 26 Feb', tanggal_date: '2026-02-26', nasi1_nama: 'Pak Sandri', nasi1_blok: 'A-14', nasi2_nama: 'Pak Ari', nasi2_blok: 'B-20', takjil_nama: 'Pak Nur Rahman', takjil_blok: 'B-17', minuman_nama: 'Pak Fitra', minuman_blok: 'A-12' },
-    { no: 9, tanggal: 'Jumat, 27 Feb', tanggal_date: '2026-02-27', nasi1_nama: 'Pak Arpan', nasi1_blok: 'B-19', nasi2_nama: 'Ibu Dwi', nasi2_blok: 'Kav', takjil_nama: 'Pak Rani', takjil_blok: 'Kav', minuman_nama: 'Pak Yadin', minuman_blok: 'Kav' },
-    { no: 10, tanggal: 'Sabtu, 28 Feb', tanggal_date: '2026-02-28', nasi1_nama: 'Pak Azzemy', nasi1_blok: 'A-4', nasi2_nama: 'Ibu Mariani', nasi2_blok: 'B-5', takjil_nama: 'Pak Hasyid', takjil_blok: 'B-1', minuman_nama: 'Pak Arif', minuman_blok: 'A-9' },
-    { no: 11, tanggal: 'Minggu, 01 Mar', tanggal_date: '2026-03-01', nasi1_nama: 'Pak Denny S.', nasi1_blok: 'B-11', nasi2_nama: 'Pak Tarmiji', nasi2_blok: 'A-5', takjil_nama: 'Pak Juliansyah', takjil_blok: 'B-6', minuman_nama: 'Pak Alvin', minuman_blok: 'A-3' },
-    { no: 12, tanggal: 'Senin, 02 Mar', tanggal_date: '2026-03-02', nasi1_nama: 'Pak Sugianto', nasi1_blok: 'A-17', nasi2_nama: 'Pak Gilang A.', nasi2_blok: 'B-12', takjil_nama: 'Pak Narto', takjil_blok: 'A-2', minuman_nama: 'Pak Jumberi', minuman_blok: 'B-10' },
-    { no: 13, tanggal: 'Selasa, 03 Mar', tanggal_date: '2026-03-03', nasi1_nama: 'Pak Yadin', nasi1_blok: 'Kav', nasi2_nama: "Pak M. Rifa'i", nasi2_blok: 'B-8', takjil_nama: 'Pakde Loso', takjil_blok: 'Kav', minuman_nama: 'Pak Supriono', minuman_blok: 'Kav' },
-    { no: 14, tanggal: 'Rabu, 04 Mar', tanggal_date: '2026-03-04', nasi1_nama: 'Pak Fadli', nasi1_blok: 'A-1', nasi2_nama: 'Pak Alpi', nasi2_blok: 'B-3', takjil_nama: 'Pak Galih', takjil_blok: 'B-2', minuman_nama: 'Pak Andy S.W.', minuman_blok: 'A-16' },
-    { no: 15, tanggal: 'Kamis, 05 Mar', tanggal_date: '2026-03-05', nasi1_nama: 'Ibu Kamariah', nasi1_blok: 'B-4', nasi2_nama: 'Pak Ramadhani', nasi2_blok: 'B-7', takjil_nama: 'Ust Mujennih', takjil_blok: 'A-11', minuman_nama: 'Pak Ahmad E.', minuman_blok: 'A-13' },
-    { no: 16, tanggal: 'Jumat, 06 Mar', tanggal_date: '2026-03-06', nasi1_nama: 'Pak Yudi', nasi1_blok: 'A-15', nasi2_nama: 'Pak Fitra', nasi2_blok: 'A-12', takjil_nama: 'Pak Bagus P.', takjil_blok: 'B-9', minuman_nama: 'Pak Sandri', minuman_blok: 'A-14' },
-    { no: 17, tanggal: 'Sabtu, 07 Mar', tanggal_date: '2026-03-07', nasi1_nama: 'Pak Nur Rahman', nasi1_blok: 'B-17', nasi2_nama: 'Pak Supriono', nasi2_blok: 'Kav', takjil_nama: 'Pak Ardy', takjil_blok: 'A-18', minuman_nama: 'Pak Ari', minuman_blok: 'B-20' },
-    { no: 18, tanggal: 'Minggu, 08 Mar', tanggal_date: '2026-03-08', nasi1_nama: 'Ibu Ita', nasi1_blok: 'B-18', nasi2_nama: 'Pak Indra', nasi2_blok: 'A-6', takjil_nama: 'Ibu Dwi', takjil_blok: 'Kav', minuman_nama: 'Pak Hamka', minuman_blok: 'Kav' },
-    { no: 19, tanggal: 'Senin, 09 Mar', tanggal_date: '2026-03-09', nasi1_nama: 'Pak M. Fauzi', nasi1_blok: 'B-14', nasi2_nama: 'Pak Rani', nasi2_blok: 'Kav', takjil_nama: 'Pak Pujianto', takjil_blok: 'Kav', minuman_nama: 'Mama Risky', minuman_blok: 'Kav' },
-    { no: 20, tanggal: 'Selasa, 10 Mar', tanggal_date: '2026-03-10', nasi1_nama: 'Pakde Loso', nasi1_blok: 'Kav', nasi2_nama: 'Pak Jemi', nasi2_blok: 'Kav', takjil_nama: 'Pak Hamka', takjil_blok: 'Kav', minuman_nama: 'Pak Arpan', minuman_blok: 'B-19' },
-    { no: 21, tanggal: 'Rabu, 11 Mar', tanggal_date: '2026-03-11', nasi1_nama: 'Pak Eko', nasi1_blok: 'Donatur', nasi1_donatur: true, nasi2_nama: 'Pak Eko', nasi2_blok: 'Donatur', nasi2_donatur: true, takjil_nama: 'Pak Eko', takjil_blok: 'Donatur', takjil_donatur: true, minuman_nama: 'Pak Eko', minuman_blok: 'Donatur', minuman_donatur: true },
-    { no: 22, tanggal: 'Kamis, 12 Mar', tanggal_date: '2026-03-12', nasi1_nama: 'Azzam', nasi1_blok: 'Donatur', nasi1_donatur: true, nasi2_donatur: true, takjil_nama: 'Ibu Ita', takjil_blok: 'B-18', minuman_nama: 'Pak Jemi', minuman_blok: 'Kav' },
-    { no: 23, tanggal: 'Jumat, 13 Mar', tanggal_date: '2026-03-13', nasi1_nama: "Pak M. Rifa'i", nasi1_blok: 'B-8', nasi2_donatur: true, takjil_nama: 'Pak Pujianto', takjil_blok: 'Kav', minuman_nama: 'Pak M. Fauzi', minuman_blok: 'B-14' },
-    { no: 24, tanggal: 'Sabtu, 14 Mar', tanggal_date: '2026-03-14', nasi1_donatur: true, nasi2_donatur: true, takjil_nama: 'Pak Galih', takjil_blok: 'B-2', minuman_nama: 'Pak Galih', minuman_blok: 'B-2' },
-    { no: 25, tanggal: 'Minggu, 15 Mar', tanggal_date: '2026-03-15', nasi1_donatur: true, nasi2_donatur: true, takjil_donatur: true, minuman_donatur: true },
+    { no: 1, tahun: 2026, tanggal: 'Kamis, 19 Feb', tanggal_date: '2026-02-19', nasi1_nama: 'Pak Hasyid', nasi1_blok: 'B-1', nasi2_nama: 'Pak Arif', nasi2_blok: 'A-9', takjil_nama: 'Ibu Mariani', takjil_blok: 'B-5', minuman_nama: 'Pak Azzemy', minuman_blok: 'A-4' },
+    { no: 2, tahun: 2026, tanggal: 'Jumat, 20 Feb', tanggal_date: '2026-02-20', nasi1_nama: 'Pak Juliansyah', nasi1_blok: 'B-6', nasi2_nama: 'Pak Alvin', nasi2_blok: 'A-3', takjil_nama: 'Pak Denny S.', takjil_blok: 'B-11', minuman_nama: 'Pak Tarmiji', minuman_blok: 'A-5' },
+    { no: 3, tahun: 2026, tanggal: 'Sabtu, 21 Feb', tanggal_date: '2026-02-21', nasi1_nama: 'Pak Narto', nasi1_blok: 'A-2', nasi2_nama: 'Pak Steven H.', nasi2_blok: 'B-16', takjil_nama: 'Pak Sugianto', takjil_blok: 'A-17', minuman_nama: 'Pak Gilang A.', minuman_blok: 'B-12' },
+    { no: 4, tahun: 2026, tanggal: 'Minggu, 22 Feb', tanggal_date: '2026-02-22', nasi1_nama: 'Pak Ardy', nasi1_blok: 'A-18', nasi2_nama: 'Pak Jumberi', nasi2_blok: 'B-10', takjil_nama: 'Pak Indra', takjil_blok: 'A-6', minuman_nama: "Pak M. Rifa'i", minuman_blok: 'B-8' },
+    { no: 5, tahun: 2026, tanggal: 'Senin, 23 Feb', tanggal_date: '2026-02-23', nasi1_nama: 'Pak Galih', nasi1_blok: 'B-2', nasi2_nama: 'Pak Andy S.W.', nasi2_blok: 'A-16', takjil_nama: 'Pak Fadli', takjil_blok: 'A-1', minuman_nama: 'Pak Alpi', minuman_blok: 'B-3' },
+    { no: 6, tahun: 2026, tanggal: 'Selasa, 24 Feb', tanggal_date: '2026-02-24', nasi1_nama: 'Ust Mujennih', nasi1_blok: 'A-11', nasi2_nama: 'Mama Risky', nasi2_blok: 'Kav', takjil_nama: 'Ibu Kamariah', takjil_blok: 'B-4', minuman_nama: 'Pak Ramadhani', minuman_blok: 'B-7' },
+    { no: 7, tahun: 2026, tanggal: 'Rabu, 25 Feb', tanggal_date: '2026-02-25', nasi1_nama: 'Pak Bagus P.', nasi1_blok: 'B-9', nasi2_nama: 'Pak Ahmad E.', nasi2_blok: 'A-13', takjil_nama: 'Pak Steven H.', takjil_blok: 'B-16', minuman_nama: 'Pak Yudi', minuman_blok: 'A-15' },
+    { no: 8, tahun: 2026, tanggal: 'Kamis, 26 Feb', tanggal_date: '2026-02-26', nasi1_nama: 'Pak Sandri', nasi1_blok: 'A-14', nasi2_nama: 'Pak Ari', nasi2_blok: 'B-20', takjil_nama: 'Pak Nur Rahman', takjil_blok: 'B-17', minuman_nama: 'Pak Fitra', minuman_blok: 'A-12' },
+    { no: 9, tahun: 2026, tanggal: 'Jumat, 27 Feb', tanggal_date: '2026-02-27', nasi1_nama: 'Pak Arpan', nasi1_blok: 'B-19', nasi2_nama: 'Ibu Dwi', nasi2_blok: 'Kav', takjil_nama: 'Pak Rani', takjil_blok: 'Kav', minuman_nama: 'Pak Yadin', minuman_blok: 'Kav' },
+    { no: 10, tahun: 2026, tanggal: 'Sabtu, 28 Feb', tanggal_date: '2026-02-28', nasi1_nama: 'Pak Azzemy', nasi1_blok: 'A-4', nasi2_nama: 'Ibu Mariani', nasi2_blok: 'B-5', takjil_nama: 'Pak Hasyid', takjil_blok: 'B-1', minuman_nama: 'Pak Arif', minuman_blok: 'A-9' },
+    { no: 11, tahun: 2026, tanggal: 'Minggu, 01 Mar', tanggal_date: '2026-03-01', nasi1_nama: 'Pak Denny S.', nasi1_blok: 'B-11', nasi2_nama: 'Pak Tarmiji', nasi2_blok: 'A-5', takjil_nama: 'Pak Juliansyah', takjil_blok: 'B-6', minuman_nama: 'Pak Alvin', minuman_blok: 'A-3' },
+    { no: 12, tahun: 2026, tanggal: 'Senin, 02 Mar', tanggal_date: '2026-03-02', nasi1_nama: 'Pak Sugianto', nasi1_blok: 'A-17', nasi2_nama: 'Pak Gilang A.', nasi2_blok: 'B-12', takjil_nama: 'Pak Narto', takjil_blok: 'A-2', minuman_nama: 'Pak Jumberi', minuman_blok: 'B-10' },
+    { no: 13, tahun: 2026, tanggal: 'Selasa, 03 Mar', tanggal_date: '2026-03-03', nasi1_nama: 'Pak Yadin', nasi1_blok: 'Kav', nasi2_nama: "Pak M. Rifa'i", nasi2_blok: 'B-8', takjil_nama: 'Pakde Loso', takjil_blok: 'Kav', minuman_nama: 'Pak Supriono', minuman_blok: 'Kav' },
+    { no: 14, tahun: 2026, tanggal: 'Rabu, 04 Mar', tanggal_date: '2026-03-04', nasi1_nama: 'Pak Fadli', nasi1_blok: 'A-1', nasi2_nama: 'Pak Alpi', nasi2_blok: 'B-3', takjil_nama: 'Pak Galih', takjil_blok: 'B-2', minuman_nama: 'Pak Andy S.W.', minuman_blok: 'A-16' },
+    { no: 15, tahun: 2026, tanggal: 'Kamis, 05 Mar', tanggal_date: '2026-03-05', nasi1_nama: 'Ibu Kamariah', nasi1_blok: 'B-4', nasi2_nama: 'Pak Ramadhani', nasi2_blok: 'B-7', takjil_nama: 'Ust Mujennih', takjil_blok: 'A-11', minuman_nama: 'Pak Ahmad E.', minuman_blok: 'A-13' },
+    { no: 16, tahun: 2026, tanggal: 'Jumat, 06 Mar', tanggal_date: '2026-03-06', nasi1_nama: 'Pak Yudi', nasi1_blok: 'A-15', nasi2_nama: 'Pak Fitra', nasi2_blok: 'A-12', takjil_nama: 'Pak Bagus P.', takjil_blok: 'B-9', minuman_nama: 'Pak Sandri', minuman_blok: 'A-14' },
+    { no: 17, tahun: 2026, tanggal: 'Sabtu, 07 Mar', tanggal_date: '2026-03-07', nasi1_nama: 'Pak Nur Rahman', nasi1_blok: 'B-17', nasi2_nama: 'Pak Supriono', nasi2_blok: 'Kav', takjil_nama: 'Pak Ardy', takjil_blok: 'A-18', minuman_nama: 'Pak Ari', minuman_blok: 'B-20' },
+    { no: 18, tahun: 2026, tanggal: 'Minggu, 08 Mar', tanggal_date: '2026-03-08', nasi1_nama: 'Ibu Ita', nasi1_blok: 'B-18', nasi2_nama: 'Pak Indra', nasi2_blok: 'A-6', takjil_nama: 'Ibu Dwi', takjil_blok: 'Kav', minuman_nama: 'Pak Hamka', minuman_blok: 'Kav' },
+    { no: 19, tahun: 2026, tanggal: 'Senin, 09 Mar', tanggal_date: '2026-03-09', nasi1_nama: 'Pak M. Fauzi', nasi1_blok: 'B-14', nasi2_nama: 'Pak Rani', nasi2_blok: 'Kav', takjil_nama: 'Pak Pujianto', takjil_blok: 'Kav', minuman_nama: 'Mama Risky', minuman_blok: 'Kav' },
+    { no: 20, tahun: 2026, tanggal: 'Selasa, 10 Mar', tanggal_date: '2026-03-10', nasi1_nama: 'Pakde Loso', nasi1_blok: 'Kav', nasi2_nama: 'Pak Jemi', nasi2_blok: 'Kav', takjil_nama: 'Pak Hamka', takjil_blok: 'Kav', minuman_nama: 'Pak Arpan', minuman_blok: 'B-19' },
+    { no: 21, tahun: 2026, tanggal: 'Rabu, 11 Mar', tanggal_date: '2026-03-11', nasi1_nama: 'Pak Eko', nasi1_blok: 'Donatur', nasi1_donatur: true, nasi2_nama: 'Pak Eko', nasi2_blok: 'Donatur', nasi2_donatur: true, takjil_nama: 'Pak Eko', takjil_blok: 'Donatur', takjil_donatur: true, minuman_nama: 'Pak Eko', minuman_blok: 'Donatur', minuman_donatur: true },
+    { no: 22, tahun: 2026, tanggal: 'Kamis, 12 Mar', tanggal_date: '2026-03-12', nasi1_nama: 'Azzam', nasi1_blok: 'Donatur', nasi1_donatur: true, nasi2_donatur: true, takjil_nama: 'Ibu Ita', takjil_blok: 'B-18', minuman_nama: 'Pak Jemi', minuman_blok: 'Kav' },
+    { no: 23, tahun: 2026, tanggal: 'Jumat, 13 Mar', tanggal_date: '2026-03-13', nasi1_nama: "Pak M. Rifa'i", nasi1_blok: 'B-8', nasi2_donatur: true, takjil_nama: 'Pak Pujianto', takjil_blok: 'Kav', minuman_nama: 'Pak M. Fauzi', minuman_blok: 'B-14' },
+    { no: 24, tahun: 2026, tanggal: 'Sabtu, 14 Mar', tanggal_date: '2026-03-14', nasi1_donatur: true, nasi2_donatur: true, takjil_nama: 'Pak Galih', takjil_blok: 'B-2', minuman_nama: 'Pak Galih', minuman_blok: 'B-2' },
+    { no: 25, tahun: 2026, tanggal: 'Minggu, 15 Mar', tanggal_date: '2026-03-15', nasi1_donatur: true, nasi2_donatur: true, takjil_donatur: true, minuman_donatur: true },
 ];
+
+const HIJRI_MAP = {
+    2026: '1447 H / 2026 M',
+    2027: '1448 H / 2027 M',
+    2028: '1449 H / 2028 M'
+};
 
 function getDateStatus(dateStr) {
     if (!dateStr) return 'future';
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const d = new Date(dateStr + 'T00:00:00');
+    const d = parseLocalDate(dateStr);
+    if (!d) return 'future';
+    d.setHours(0, 0, 0, 0);
     if (d < today) return 'past';
     if (d.getTime() === today.getTime()) return 'today';
     return 'future';
 }
 
 const TakjilPage = () => {
-    const [schedule, setSchedule] = useState([]);
+    const [allRows, setAllRows] = useState([]);
+    const [years, setYears] = useState([2026]);
+    const [selectedYear, setSelectedYear] = useState(2026);
     const [loading, setLoading] = useState(true);
     const [isOffline, setIsOffline] = useState(false);
     const todayRef = useRef(null);
 
     useEffect(() => {
-        fetchSchedule();
+        loadSchedule();
     }, []);
 
-    // Auto-scroll to today's card after data loads
     useEffect(() => {
         if (!loading && todayRef.current) {
             setTimeout(() => {
-                todayRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                todayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, 300);
         }
-    }, [loading]);
+    }, [loading, selectedYear]);
 
-    async function fetchSchedule() {
-        try {
-            const { data, error } = await supabase
-                .from('takjil_schedule')
-                .select('*')
-                .order('no', { ascending: true });
-
-            if (error) throw error;
-            if (data && data.length > 0) {
-                setSchedule(data);
-                setIsOffline(false);
-            } else {
-                setSchedule(FALLBACK_DATA);
-                setIsOffline(true);
-            }
-        } catch (err) {
-            console.warn('Supabase fetch failed, using fallback:', err.message);
-            setSchedule(FALLBACK_DATA);
+    async function loadSchedule() {
+        setLoading(true);
+        const res = await fetchTakjilSchedule();
+        if (res.source === 'supabase' && res.data.length > 0) {
+            setAllRows(res.data);
+            setYears(res.years);
+            setSelectedYear(res.years[0]);
+            setIsOffline(false);
+        } else {
+            setAllRows(FALLBACK_DATA);
+            setYears([2026]);
+            setSelectedYear(2026);
             setIsOffline(true);
-        } finally {
-            setLoading(false);
         }
+        setLoading(false);
     }
+
+    const schedule = allRows.filter((row) => (Number(row.tahun) || 2026) === selectedYear);
 
     const renderCell = (row, col) => {
         const nama = row[`${col}_nama`];
@@ -109,21 +113,21 @@ const TakjilPage = () => {
         const isDone = row[`${col}_done`];
         const status = getDateStatus(row.tanggal_date);
 
-        const colHeader = COL_HEADERS.find(h => h.key === col);
+        const colHeader = COL_HEADERS.find((h) => h.key === col);
         const label = colHeader ? colHeader.label : col;
         const emoji = colHeader ? colHeader.emoji : '';
 
-        if (!nama || nama === '-') return <td className="empty-cell" data-label={label}>-</td>;
+        if (!nama || nama === '-') return <td key={col} className="empty-cell" data-label={label}>-</td>;
 
         return (
-            <td className={isDone ? 'cell-done' : ''} data-label={label}>
+            <td key={col} className={isDone ? 'cell-done' : ''} data-label={label}>
                 <span className="cell-label-mobile">
                     <span className="cell-emoji">{emoji}</span>
                     <span className="cell-label-text">{label}</span>
                 </span>
                 <span className="cell-value-mobile">
                     <span className={`donor-name ${status === 'past' ? 'past-name' : ''}`}>{nama}</span>
-                    <span className="blok-pill">{blok}</span>
+                    {blok && <span className="blok-pill">{blok}</span>}
                     {status === 'past' && isDone && <span className="done-icon">✅</span>}
                 </span>
             </td>
@@ -141,7 +145,6 @@ const TakjilPage = () => {
         );
     }
 
-    // Insert dividers between weeks
     const withDividers = [];
     schedule.forEach((row, i) => {
         withDividers.push(row);
@@ -150,21 +153,57 @@ const TakjilPage = () => {
         }
     });
 
+    const isAllPast = schedule.length > 0 && schedule.every((r) => getDateStatus(r.tanggal_date) === 'past');
+
     return (
         <div className="takjil-page">
-            {/* Navigation - hidden, page accessed via direct link */}
+            {/* Navigation */}
+            <nav className="page-nav no-print" aria-label="Navigasi jadwal takjil">
+                <Link to="/komunitas" className="back-btn">
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    <span>Kembali</span>
+                </Link>
+                <div className="nav-actions">
+                    {years.length > 1 && (
+                        <select
+                            className="year-select"
+                            value={selectedYear}
+                            onChange={(e) => setSelectedYear(Number(e.target.value))}
+                            aria-label="Pilih tahun Ramadhan"
+                        >
+                            {years.map((y) => (
+                                <option key={y} value={y}>Ramadhan {y}</option>
+                            ))}
+                        </select>
+                    )}
+                    <Link to="/komunitas/takjil/admin" className="nav-admin-btn">
+                        <Shield size={15} aria-hidden="true" />
+                        <span>Admin</span>
+                    </Link>
+                    <button type="button" className="print-btn" onClick={() => window.print()}>
+                        <Printer size={15} aria-hidden="true" />
+                        <span>Cetak</span>
+                    </button>
+                </div>
+            </nav>
 
             {isOffline && (
                 <div className="offline-banner no-print">
-                    <WifiOff size={16} /> Data offline — menampilkan jadwal lokal
+                    <WifiOff size={16} aria-hidden="true" /> Data offline — menampilkan jadwal lokal
                 </div>
             )}
 
-            {/* Content */}
+            {isAllPast && (
+                <div className="offline-banner past-edition-banner no-print">
+                    Jadwal edisi Ramadhan {HIJRI_MAP[selectedYear] || selectedYear} telah berakhir. Arsip tetap dapat dilihat & dicetak.
+                </div>
+            )}
+
+            {/* Printable Content */}
             <div className="schedule-content">
                 <header className="schedule-header">
                     <h1>🌙 JADWAL PROGRAM BUKA PUASA 🌙</h1>
-                    <p>Musholla As Sakinah - Ramadhan 1447 H / 2026 M</p>
+                    <p>Musholla As Sakinah - Ramadhan {HIJRI_MAP[selectedYear] || `${selectedYear} M`}</p>
                 </header>
 
                 {/* Rules Box */}
@@ -192,7 +231,7 @@ const TakjilPage = () => {
                             <tr>
                                 <th style={{ width: '4%' }}>NO</th>
                                 <th style={{ width: '14%' }}>TANGGAL</th>
-                                {COL_HEADERS.map(h => (
+                                {COL_HEADERS.map((h) => (
                                     <th key={h.key} style={{ width: '20.5%' }}>
                                         {h.emoji} {h.label}<br /><small>{h.sub}</small>
                                     </th>
@@ -206,7 +245,7 @@ const TakjilPage = () => {
                                 }
                                 const status = getDateStatus(row.tanggal_date);
                                 return (
-                                    <tr key={row.no} className={`row-${status}`} ref={status === 'today' ? todayRef : null}>
+                                    <tr key={`${row.id || row.no}`} className={`row-${status}`} ref={status === 'today' ? todayRef : null}>
                                         <td className="no-cell" data-label="NO">{row.no}</td>
                                         <td className="date-cell" data-label="TANGGAL">
                                             {row.tanggal}
@@ -214,7 +253,7 @@ const TakjilPage = () => {
                                             {status === 'today' && <span className="status-badge today-badge">📍 Hari ini</span>}
                                             {status === 'future' && <span className="status-badge future-badge">⏳ Akan datang</span>}
                                         </td>
-                                        {COLS.map(col => renderCell(row, col))}
+                                        {COLS.map((col) => renderCell(row, col))}
                                     </tr>
                                 );
                             })}

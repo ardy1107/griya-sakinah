@@ -6,10 +6,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
 
 .takjil-page {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #0a1628 0%, #132743 50%, #0d1f3c 100%);
+  min-height: 100dvh;
+  background: var(--gs-bg, #111412);
+  color: var(--gs-ink, #f4f1ea);
   padding: 20px;
-  font-family: 'Poppins', Arial, sans-serif;
+  font-family: var(--gs-font-sans, 'Poppins', Arial, sans-serif);
 }
 
 /* Loading */
@@ -61,46 +62,86 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .page-nav .back-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #a0c4ff;
+  min-height: 40px;
+  color: var(--gs-ink, #f4f1ea);
   text-decoration: none;
   font-size: 14px;
   font-weight: 600;
-  padding: 8px 14px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.2s;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--gs-surface, #191e1b);
+  border: 1px solid var(--gs-border, #2c3530);
+  transition: border-color 0.2s, color 0.2s;
 }
 
 .page-nav .back-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  border-color: var(--gs-emerald, #34d399);
+  color: var(--gs-emerald, #34d399);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.year-select,
+.nav-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--gs-surface, #191e1b);
+  border: 1px solid var(--gs-border, #2c3530);
+  color: var(--gs-ink, #f4f1ea);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-admin-btn:hover,
+.year-select:hover {
+  border-color: var(--gs-emerald, #34d399);
+  color: var(--gs-emerald, #34d399);
 }
 
 .print-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #fff;
+  min-height: 40px;
+  color: var(--gs-on-emerald, #fff);
   font-size: 13px;
   font-weight: 600;
-  padding: 8px 16px;
-  border-radius: 8px;
-  background: #1e5631;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--gs-emerald, #065f46);
   border: none;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: opacity 0.2s, transform 0.2s;
 }
 
 .print-btn:hover {
-  background: #28733f;
+  opacity: 0.92;
   transform: translateY(-1px);
+}
+
+.past-edition-banner {
+  background: var(--gs-info-bg, rgba(56, 189, 248, 0.14));
+  border-color: var(--gs-info-border, rgba(56, 189, 248, 0.32));
+  color: var(--gs-info, #38bdf8);
 }
 
 /* Main Container */

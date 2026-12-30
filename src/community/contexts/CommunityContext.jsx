@@ -1,55 +1,29 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+    DEFAULT_ARISAN,
+    DEFAULT_PEDULI,
+    loadCommunityData,
+    createAnnouncementRecord,
+    updateAnnouncementRecord,
+    deleteAnnouncementRecord,
+    createKerjaBaktiRecord,
+    updateKerjaBaktiRecord,
+    deleteKerjaBaktiRecord,
+    rsvpKerjaBaktiRecord,
+    addArisanMemberRecord,
+    updateArisanMemberRecord,
+    removeArisanMemberRecord,
+    recordArisanPaymentRecord,
+    updateArisanSettingsRecord,
+    recordArisanWinnerRecord,
+    resetArisanCycleRecord,
+    createPeduliCaseRecord,
+    updatePeduliCaseStatusRecord,
+    createPeduliDonationRecord,
+    updatePeduliDonationStatusRecord
+} from '../../services/communityService';
 
 const CommunityContext = createContext(null);
-
-// LocalStorage keys (v2: clean slate without legacy sample/dummy records)
-const STORAGE_KEYS = {
-    ANNOUNCEMENTS: 'griya_announcements_v2',
-    TAKJIL_SCHEDULE: 'griya_takjil_schedule_v2',
-    KERJA_BAKTI: 'griya_kerja_bakti_v2',
-    ARISAN: 'griya_arisan_v2',
-    PEDULI: 'griya_peduli_v2'
-};
-
-// Honest empty defaults (no fabricated resident names, fake blocks C/D, or fake medical cases)
-const DEFAULT_ANNOUNCEMENTS = [];
-
-const DEFAULT_TAKJIL = {
-    year: 2026,
-    schedule: []
-};
-
-const DEFAULT_KERJA_BAKTI = [];
-
-const DEFAULT_ARISAN = {
-    name: 'Arisan Warga Griya Sakinah',
-    amount: 100000,
-    period: 'monthly',
-    nextDraw: '',
-    members: [],
-    history: []
-};
-
-const DEFAULT_PEDULI = {
-    cases: [],
-    totalDonations: 0,
-    totalCases: 0,
-    completedCases: 0
-};
-
-// Helper functions
-const getData = (key, defaultValue) => {
-    const data = localStorage.getItem(key);
-    if (!data) {
-        localStorage.setItem(key, JSON.stringify(defaultValue));
-        return defaultValue;
-    }
-    return JSON.parse(data);
-};
-
-const setData = (key, value) => {
-    localStorage.setItem(key, JSON.stringify(value));
-};
 
 export const useCommunity = () => {
     const context = useContext(CommunityContext);
@@ -61,260 +35,172 @@ export const useCommunity = () => {
 
 export const CommunityProvider = ({ children }) => {
     const [announcements, setAnnouncements] = useState([]);
-    const [takjilSchedule, setTakjilSchedule] = useState({ year: 2026, schedule: [] });
     const [kerjaBakti, setKerjaBakti] = useState([]);
-    const [arisan, setArisan] = useState({ members: [], history: [] });
-    const [peduli, setPeduli] = useState({ cases: [], totalDonations: 0 });
+    const [arisan, setArisan] = useState(DEFAULT_ARISAN);
+    const [peduli, setPeduli] = useState(DEFAULT_PEDULI);
+    const [dataSource, setDataSource] = useState('loading');
+    const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        setAnnouncements(getData(STORAGE_KEYS.ANNOUNCEMENTS, DEFAULT_ANNOUNCEMENTS));
-        setTakjilSchedule(getData(STORAGE_KEYS.TAKJIL_SCHEDULE, DEFAULT_TAKJIL));
-        setKerjaBakti(getData(STORAGE_KEYS.KERJA_BAKTI, DEFAULT_KERJA_BAKTI));
-        setArisan(getData(STORAGE_KEYS.ARISAN, DEFAULT_ARISAN));
-        setPeduli(getData(STORAGE_KEYS.PEDULI, DEFAULT_PEDULI));
+    const refresh = useCallback(async ({ forceRecheck = false } = {}) => {
+        setLoading(true);
+        try {
+            const result = await loadCommunityData({ forceRecheck });
+            setAnnouncements(result.announcements || []);
+            setKerjaBakti(result.kerjaBakti || []);
+            setArisan(result.arisan || DEFAULT_ARISAN);
+            setPeduli(result.peduli || DEFAULT_PEDULI);
+            setDataSource(result.source);
+        } finally {
+            setLoading(false);
+        }
     }, []);
 
+    useEffect(() => {
+        refresh();
+    }, [refresh]);
+
     // Announcement CRUD
-    const addAnnouncement = (data) => {
-        const newAnn = {
-            id: `ann-${Date.now()}`,
-            ...data,
-            createdAt: new Date().toISOString()
-        };
-        const updated = [newAnn, ...announcements];
-        setData(STORAGE_KEYS.ANNOUNCEMENTS, updated);
-        setAnnouncements(updated);
-        return newAnn;
+    const addAnnouncement = async (data) => {
+        const { item } = await createAnnouncementRecord(data, announcements);
+        await refresh();
+        return item;
     };
 
-    const updateAnnouncement = (id, data) => {
-        const updated = announcements.map(a => a.id === id ? { ...a, ...data } : a);
-        setData(STORAGE_KEYS.ANNOUNCEMENTS, updated);
-        setAnnouncements(updated);
+    const updateAnnouncement = async (id, data) => {
+        await updateAnnouncementRecord(id, data, announcements);
+        await refresh();
     };
 
-    const deleteAnnouncement = (id) => {
-        const updated = announcements.filter(a => a.id !== id);
-        setData(STORAGE_KEYS.ANNOUNCEMENTS, updated);
-        setAnnouncements(updated);
+    const deleteAnnouncement = async (id) => {
+        await deleteAnnouncementRecord(id, announcements);
+        await refresh();
     };
 
-    // Takjil Schedule CRUD
-    const updateTakjilSchedule = (schedule) => {
-        const updated = { ...takjilSchedule, schedule };
-        setData(STORAGE_KEYS.TAKJIL_SCHEDULE, updated);
-        setTakjilSchedule(updated);
+    // Kerja Bakti CRUD & RSVP
+    const addKerjaBakti = async (data) => {
+        const { item } = await createKerjaBaktiRecord(data, kerjaBakti);
+        await refresh();
+        return item;
     };
 
-    const addTakjilDonatur = (date, donatur, menu) => {
-        const updated = takjilSchedule.schedule.map(item =>
-            item.date === date
-                ? { ...item, donatur, menu, status: 'confirmed' }
-                : item
-        );
-        updateTakjilSchedule(updated);
+    const updateKerjaBakti = async (id, data) => {
+        await updateKerjaBaktiRecord(id, data, kerjaBakti);
+        await refresh();
     };
 
-    // Kerja Bakti CRUD
-    const addKerjaBakti = (data) => {
-        const newKb = {
-            id: `kb-${Date.now()}`,
-            ...data,
-            status: 'upcoming',
-            participants: []
-        };
-        const updated = [...kerjaBakti, newKb];
-        setData(STORAGE_KEYS.KERJA_BAKTI, updated);
-        setKerjaBakti(updated);
-        return newKb;
+    const deleteKerjaBakti = async (id) => {
+        await deleteKerjaBaktiRecord(id, kerjaBakti);
+        await refresh();
     };
 
-    const updateKerjaBakti = (id, data) => {
-        const updated = kerjaBakti.map(kb => kb.id === id ? { ...kb, ...data } : kb);
-        setData(STORAGE_KEYS.KERJA_BAKTI, updated);
-        setKerjaBakti(updated);
-    };
-
-    const joinKerjaBakti = (id, participant) => {
-        const updated = kerjaBakti.map(kb => {
-            if (kb.id === id && !kb.participants.includes(participant)) {
-                return { ...kb, participants: [...kb.participants, participant] };
-            }
-            return kb;
-        });
-        setData(STORAGE_KEYS.KERJA_BAKTI, updated);
-        setKerjaBakti(updated);
+    const joinKerjaBakti = async (id, participant) => {
+        const payload = typeof participant === 'string'
+            ? { nama: participant, blok: '-' }
+            : participant;
+        const { participant: created } = await rsvpKerjaBaktiRecord(id, payload, kerjaBakti);
+        await refresh();
+        return created;
     };
 
     // Arisan functions
-    const spinArisan = () => {
-        const eligibleMembers = arisan.members.filter(m => m.status === 'active' && !m.hasWon);
+    const getEligibleArisanMembers = useCallback(() => {
+        return (arisan.members || []).filter((m) => m.status !== 'inactive' && !m.hasWon);
+    }, [arisan.members]);
+
+    const spinArisan = async (preselectedWinnerId = null) => {
+        const eligibleMembers = getEligibleArisanMembers();
         if (eligibleMembers.length === 0) return null;
 
-        const winner = eligibleMembers[Math.floor(Math.random() * eligibleMembers.length)];
-        const today = new Date().toISOString().split('T')[0];
+        const winner = preselectedWinnerId
+            ? eligibleMembers.find((m) => m.id === preselectedWinnerId) || eligibleMembers[0]
+            : eligibleMembers[Math.floor(Math.random() * eligibleMembers.length)];
 
-        const updatedMembers = arisan.members.map(m =>
-            m.id === winner.id ? { ...m, hasWon: true, wonDate: today } : m
-        );
-        const updatedHistory = [
-            { date: today, winner: winner.name, blok: winner.blok, amount: arisan.amount * arisan.members.length },
-            ...arisan.history
-        ];
-
-        const updated = { ...arisan, members: updatedMembers, history: updatedHistory };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
-
-        return winner;
+        const { winner: savedWinner } = await recordArisanWinnerRecord(winner, arisan);
+        await refresh();
+        return savedWinner;
     };
 
-    const addArisanMember = (member) => {
-        const newMember = {
-            id: `m${Date.now()}`,
-            ...member,
-            status: 'active',
-            hasWon: false,
-            payments: [],
-            joinedAt: new Date().toISOString()
-        };
-        const updated = { ...arisan, members: [...arisan.members, newMember] };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
-        return newMember;
+    const addArisanMember = async (member) => {
+        const { member: created } = await addArisanMemberRecord(member, arisan);
+        await refresh();
+        return created;
     };
 
-    const updateArisanMember = (id, data) => {
-        const updatedMembers = arisan.members.map(m =>
-            m.id === id ? { ...m, ...data } : m
-        );
-        const updated = { ...arisan, members: updatedMembers };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
+    const updateArisanMember = async (id, data) => {
+        await updateArisanMemberRecord(id, data, arisan);
+        await refresh();
     };
 
-    const removeArisanMember = (id) => {
-        const updatedMembers = arisan.members.filter(m => m.id !== id);
-        const updated = { ...arisan, members: updatedMembers };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
+    const removeArisanMember = async (id) => {
+        await removeArisanMemberRecord(id, arisan);
+        await refresh();
     };
 
-    const recordArisanPayment = (memberId, period, amount) => {
-        const payment = {
-            id: `pay${Date.now()}`,
-            period,
-            amount,
-            paidAt: new Date().toISOString()
-        };
-        const updatedMembers = arisan.members.map(m => {
-            if (m.id === memberId) {
-                const payments = m.payments || [];
-                return { ...m, payments: [...payments, payment] };
-            }
-            return m;
-        });
-        const updated = { ...arisan, members: updatedMembers };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
+    const recordArisanPayment = async (memberId, period, amount) => {
+        const { payment } = await recordArisanPaymentRecord(memberId, period, amount, arisan);
+        await refresh();
         return payment;
     };
 
-    const updateArisanSettings = (settings) => {
-        const updated = { ...arisan, ...settings };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
+    const updateArisanSettings = async (settings) => {
+        await updateArisanSettingsRecord(settings, arisan);
+        await refresh();
     };
 
-    const resetArisan = () => {
-        const resetMembers = arisan.members.map(m => ({ ...m, hasWon: false, wonDate: null }));
-        const updated = { ...arisan, members: resetMembers, history: [] };
-        setData(STORAGE_KEYS.ARISAN, updated);
-        setArisan(updated);
+    const resetArisan = async () => {
+        await resetArisanCycleRecord(arisan);
+        await refresh();
     };
 
     // Peduli (Solidarity Fund) functions
-    const addPeduliCase = (data) => {
-        const newCase = {
-            id: `case-${Date.now()}`,
-            ...data,
-            collectedAmount: 0,
-            status: 'active',
-            createdAt: new Date().toISOString(),
-            donations: []
-        };
-        const updated = {
-            ...peduli,
-            cases: [newCase, ...peduli.cases],
-            totalCases: peduli.totalCases + 1
-        };
-        setData(STORAGE_KEYS.PEDULI, updated);
-        setPeduli(updated);
-        return newCase;
+    const addPeduliCase = async (data, options = { asAdmin: false }) => {
+        const { item } = await createPeduliCaseRecord(data, peduli.cases || [], options);
+        await refresh();
+        return item;
     };
 
-    const donateToPeduli = (caseId, donation) => {
-        const newDonation = {
-            id: `d${Date.now()}`,
-            ...donation,
-            date: new Date().toISOString().split('T')[0]
-        };
-
-        const updatedCases = peduli.cases.map(c => {
-            if (c.id === caseId) {
-                const newCollected = c.collectedAmount + donation.amount;
-                return {
-                    ...c,
-                    collectedAmount: newCollected,
-                    donations: [...c.donations, newDonation],
-                    status: newCollected >= c.targetAmount ? 'completed' : 'active'
-                };
-            }
-            return c;
-        });
-
-        const completedCount = updatedCases.filter(c => c.status === 'completed').length;
-        const updated = {
-            ...peduli,
-            cases: updatedCases,
-            totalDonations: peduli.totalDonations + donation.amount,
-            completedCases: completedCount
-        };
-        setData(STORAGE_KEYS.PEDULI, updated);
-        setPeduli(updated);
+    const donateToPeduli = async (caseId, donation, options = { asAdmin: false }) => {
+        const { donation: created } = await createPeduliDonationRecord(caseId, donation, peduli.cases || [], options);
+        await refresh();
+        return created;
     };
 
-    const closePeduliCase = (caseId) => {
-        const updated = {
-            ...peduli,
-            cases: peduli.cases.map(c =>
-                c.id === caseId ? { ...c, status: 'closed' } : c
-            )
-        };
-        setData(STORAGE_KEYS.PEDULI, updated);
-        setPeduli(updated);
+    const closePeduliCase = async (caseId) => {
+        await updatePeduliCaseStatusRecord(caseId, 'closed', peduli.cases || []);
+        await refresh();
+    };
+
+    const updatePeduliCaseStatus = async (caseId, status) => {
+        await updatePeduliCaseStatusRecord(caseId, status, peduli.cases || []);
+        await refresh();
+    };
+
+    const updatePeduliDonationStatus = async (caseId, donationId, status) => {
+        await updatePeduliDonationStatusRecord(caseId, donationId, status, peduli.cases || []);
+        await refresh();
     };
 
     const value = {
+        loading,
+        dataSource,
+        refresh,
+
         // Announcements
         announcements,
         addAnnouncement,
         updateAnnouncement,
         deleteAnnouncement,
 
-        // Takjil
-        takjilSchedule,
-        updateTakjilSchedule,
-        addTakjilDonatur,
-
         // Kerja Bakti
         kerjaBakti,
         addKerjaBakti,
         updateKerjaBakti,
+        deleteKerjaBakti,
         joinKerjaBakti,
 
         // Arisan
         arisan,
+        getEligibleArisanMembers,
         spinArisan,
         addArisanMember,
         updateArisanMember,
@@ -327,7 +213,9 @@ export const CommunityProvider = ({ children }) => {
         peduli,
         addPeduliCase,
         donateToPeduli,
-        closePeduliCase
+        closePeduliCase,
+        updatePeduliCaseStatus,
+        updatePeduliDonationStatus
     };
 
     return (

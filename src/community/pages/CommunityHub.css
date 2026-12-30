@@ -97,6 +97,34 @@
   margin: 0;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--gs-surface);
+  border: 1px solid var(--gs-border);
+  border-radius: 10px;
+  color: var(--gs-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-quick-btn:hover {
+  border-color: var(--gs-emerald);
+  color: var(--gs-emerald);
+}
+
 .theme-toggle {
   width: 44px;
   height: 44px;
@@ -114,6 +142,30 @@
 .theme-toggle:hover {
   border-color: var(--gs-emerald);
   color: var(--gs-emerald);
+}
+
+.hub-source-banner {
+  max-width: 1120px;
+  margin: -1rem auto 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.hub-source-banner.live {
+  background: var(--gs-emerald-tint);
+  border: 1px solid var(--gs-emerald-border);
+  color: var(--gs-emerald);
+}
+
+.hub-source-banner.local {
+  background: var(--gs-gold-bg);
+  border: 1px solid var(--gs-gold-border);
+  color: var(--gs-gold);
 }
 
 /* Quick Stats (only shown when real records exist) */
@@ -294,10 +346,18 @@
 }
 
 .announcement-card {
+  display: block;
+  text-decoration: none;
   background: var(--gs-surface);
   border: 1px solid var(--gs-border);
   border-radius: 14px;
   padding: 1.25rem;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.announcement-card:hover {
+  border-color: var(--gs-emerald);
+  transform: translateY(-2px);
 }
 
 .ann-header {
@@ -318,15 +378,17 @@
 }
 
 .ann-type.info {
+  background: var(--gs-info-bg);
+  color: var(--gs-info);
+}
+
+.ann-type.umum,
+.ann-type.reminder {
   background: var(--gs-emerald-tint);
   color: var(--gs-emerald);
 }
 
-.ann-type.reminder {
-  background: var(--gs-gold-bg);
-  color: var(--gs-gold);
-}
-
+.ann-type.penting,
 .ann-type.important {
   background: var(--gs-danger-bg);
   color: var(--gs-danger);
@@ -431,6 +493,13 @@
   border: 1px solid var(--gs-border);
   border-radius: 14px;
   padding: 1rem;
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.event-card:hover {
+  border-color: var(--gs-emerald);
+  transform: translateY(-2px);
 }
 
 .event-date {

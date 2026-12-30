@@ -1,192 +1,232 @@
 /**
- * Pengumuman Page Styles
+ * Pengumuman Page Styles — Aligned with gs-theme.css (Light & Dark)
  */
 
 .pengumuman-page {
-    min-height: 100vh;
-    background: linear-gradient(135deg, #0a0f1a 0%, #111827 100%);
-    padding: 20px;
+    min-height: 100dvh;
+    background: var(--gs-bg);
+    color: var(--gs-ink);
+    font-family: var(--gs-font-sans);
+    padding: 1.25rem 1rem 3rem;
 }
 
-.page-header {
+.pengumuman-inner {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.pengumuman-page .page-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 24px;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--gs-border);
 }
 
-.header-left {
+.pengumuman-page .header-left {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 0.9rem;
 }
 
-.back-btn {
-    width: 44px;
-    height: 44px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    color: #9ca3af;
-    display: flex;
+.pengumuman-page .back-btn,
+.pengumuman-page .header-admin-link {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 0 12px;
+    background: var(--gs-surface);
+    border: 1px solid var(--gs-border);
+    border-radius: 10px;
+    color: var(--gs-ink);
+    font-size: 0.85rem;
+    font-weight: 600;
     text-decoration: none;
-    transition: all 0.2s;
+    transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.back-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #f9fafb;
+.pengumuman-page .back-btn {
+    width: 42px;
+    padding: 0;
 }
 
-.page-header h1 {
-    font-size: 24px;
-    font-weight: 800;
-    color: #f9fafb;
+.pengumuman-page .back-btn:hover,
+.pengumuman-page .header-admin-link:hover {
+    border-color: var(--gs-emerald);
+    color: var(--gs-emerald);
+}
+
+.pengumuman-page .page-header h1 {
+    font-family: var(--gs-font-display);
+    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    font-weight: 600;
+    color: var(--gs-ink);
     margin: 0;
 }
 
-.page-header p {
-    color: #9ca3af;
-    margin: 4px 0 0;
-    font-size: 14px;
+.pengumuman-page .page-header p {
+    color: var(--gs-muted);
+    margin: 0.2rem 0 0;
+    font-size: 0.875rem;
 }
 
-/* Filter */
-.filter-tabs {
+.source-note {
+    margin-bottom: 1rem;
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    background: var(--gs-gold-bg);
+    border: 1px solid var(--gs-gold-border);
+    color: var(--gs-gold);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.pengumuman-page .filter-tabs {
     display: flex;
-    gap: 10px;
-    margin-bottom: 24px;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
     flex-wrap: wrap;
 }
 
-.filter-btn {
-    display: flex;
+.pengumuman-page .filter-btn {
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 10px 16px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 0.55rem 0.95rem;
+    background: var(--gs-surface);
+    border: 1px solid var(--gs-border);
     border-radius: 10px;
-    color: #9ca3af;
-    font-size: 13px;
+    color: var(--gs-muted);
+    font-size: 0.84rem;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-.filter-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
+.pengumuman-page .filter-btn:hover {
+    border-color: var(--gs-emerald);
+    color: var(--gs-ink);
 }
 
-.filter-btn.active {
-    background: rgba(59, 130, 246, 0.15);
-    border-color: rgba(59, 130, 246, 0.3);
-    color: #60a5fa;
+.pengumuman-page .filter-btn.active {
+    background: var(--gs-emerald-tint);
+    border-color: var(--gs-emerald-border);
+    color: var(--gs-emerald);
 }
 
-/* Announcements */
-.announcements-list {
+.pengumuman-page .announcements-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 1rem;
 }
 
-.announcement-card {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+.pengumuman-page .announcement-card {
+    background: var(--gs-surface);
+    border: 1px solid var(--gs-border);
     border-radius: 16px;
-    padding: 20px;
+    padding: 1.25rem;
     position: relative;
+    box-shadow: var(--gs-card-shadow);
 }
 
-.announcement-card.pinned {
-    background: rgba(245, 158, 11, 0.05);
-    border-color: rgba(245, 158, 11, 0.2);
+.pengumuman-page .announcement-card.pinned {
+    border-color: var(--gs-emerald-border);
 }
 
-.pinned-badge {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    display: flex;
+.pengumuman-page .pinned-badge {
+    display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 4px 10px;
-    background: rgba(245, 158, 11, 0.15);
-    border-radius: 20px;
-    font-size: 10px;
-    font-weight: 600;
-    color: #F59E0B;
-}
-
-.ann-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.ann-type {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.ann-date {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    color: #6b7280;
-}
-
-.announcement-card h3 {
-    font-size: 18px;
+    margin-bottom: 0.65rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: var(--gs-gold-bg);
+    color: var(--gs-gold);
+    border: 1px solid var(--gs-gold-border);
+    font-size: 0.72rem;
     font-weight: 700;
-    color: #f9fafb;
-    margin: 0 0 10px;
 }
 
-.announcement-card p {
-    font-size: 14px;
-    color: #d1d5db;
+.pengumuman-page .ann-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.7rem;
+}
+
+.pengumuman-page .ann-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.pengumuman-page .ann-type.type-info {
+    background: var(--gs-info-bg);
+    color: var(--gs-info);
+}
+
+.pengumuman-page .ann-type.type-penting {
+    background: var(--gs-danger-bg);
+    color: var(--gs-danger);
+}
+
+.pengumuman-page .ann-type.type-umum {
+    background: var(--gs-emerald-tint);
+    color: var(--gs-emerald);
+}
+
+.pengumuman-page .ann-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    color: var(--gs-muted);
+}
+
+.pengumuman-page .announcement-card h3 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--gs-ink);
+    margin: 0 0 0.45rem;
+}
+
+.pengumuman-page .announcement-card p {
+    color: var(--gs-muted);
+    font-size: 0.9rem;
     line-height: 1.6;
     margin: 0;
+    white-space: pre-line;
 }
 
-.ann-author {
-    margin-top: 12px;
-    font-size: 13px;
-    color: #6b7280;
-    font-style: italic;
+.pengumuman-page .ann-author {
+    margin-top: 0.85rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--gs-border);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--gs-muted);
 }
 
-/* Empty */
-.empty-state {
+.pengumuman-page .empty-state {
     text-align: center;
-    padding: 48px;
-    color: #6b7280;
-}
-
-.empty-state svg {
-    margin-bottom: 12px;
-    opacity: 0.5;
-}
-
-@media (max-width: 768px) {
-    .filter-tabs {
-        overflow-x: auto;
-        flex-wrap: nowrap;
-        padding-bottom: 8px;
-    }
-
-    .filter-btn {
-        white-space: nowrap;
-    }
+    padding: 3rem 1.25rem;
+    background: var(--gs-surface);
+    border: 1px dashed var(--gs-border-strong);
+    border-radius: 16px;
+    color: var(--gs-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
 }

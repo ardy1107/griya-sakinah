@@ -1,38 +1,103 @@
 /**
  * Arisan Admin Management System
- * Advanced management with password protection
+ * Protected via Portal Admin / Superadmin SSO (no hardcoded password)
+ * Spin wheel angle is mathematically synced to the selected winner and always spins forward.
  */
-
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useCommunity } from '../contexts/CommunityContext';
+import { getAuthorizedCommunityAdmin } from '../utils/communityAuth';
+import { formatIndoDate, formatRupiah } from '../../services/communityService';
 import {
-    ArrowLeft,
-    Users,
-    Trophy,
-    Settings,
-    Plus,
-    Trash2,
-    Edit2,
-    Check,
-    X,
-    Lock,
-    RefreshCw,
-    Gift,
-    Calendar,
-    DollarSign,
-    History,
-    Shield,
-    Eye,
-    EyeOff,
-    Save,
-    AlertCircle,
-    CheckCircle
+    ArrowLeft, Users, Trophy, Settings, Plus, Trash2, Edit2, X,
+    RefreshCw, Gift, Calendar, DollarSign, History, Shield, Save,
+    CheckCircle, Loader2, LogIn, Video, Download
 } from 'lucide-react';
 import './ArisanAdmin.css';
 
-// Admin password (in production, this should be in environment variable or database)
-const ADMIN_PASSWORD = 'arisan2026';
+const WHEEL_COLORS = ['#065f46', '#0369a1', '#b45309', '#0f766e', '#1d4ed8', '#92400e', '#047857', '#ca8a04'];
+
+const ArisanWheelSvg = ({ members, rotation, durationSec, isSpinning }) => {
+    const count = members.length;
+    if (count === 0) {
+        return (
+            <div style={{
+                width: 280, height: 280, borderRadius: '50%',
+                border: '4px dashed #475569', display: 'flex',
+                alignItems: 'center', justifyContent: 'center', color: '#94a3b8'
+            }}>
+                Tidak ada peserta eligible
+            </div>
+        );
+    }
+
+    const size = 280;
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = 132;
+    const sliceAngle = 360 / count;
+
+    const slices = members.map((member, idx) => {
+        const startDeg = idx * sliceAngle - 90;
+        const endDeg = startDeg + sliceAngle;
+        const startRad = (startDeg * Math.PI) / 180;
+        const endRad = (endDeg * Math.PI) / 180;
+        const x1 = cx + r * Math.cos(startRad);
+        const y1 = cy + r * Math.sin(startRad);
+        const x2 = cx + r * Math.cos(endRad);
+        const y2 = cy + r * Math.sin(endRad);
+        const largeArc = sliceAngle > 180 ? 1 : 0;
+        const d = count === 1
+            ? `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r} Z`
+            : `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+
+        const midDeg = startDeg + sliceAngle / 2;
+        const label = member.name.length > 13 ? `${member.name.slice(0, 12)}…` : member.name;
+
+        return { id: member.id, d, color: WHEEL_COLORS[idx % WHEEL_COLORS.length], midDeg, label };
+    });
+
+    return (
+        <div style={{ position: 'relative', width: size, height: size, margin: '0 auto' }}>
+            <div style={{
+                position: 'absolute', top: -10, left: '50%', transform: 'translateX(-50%)',
+                zIndex: 10, fontSize: 24, color: '#fbbf24', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))'
+            }}>
+                ▼
+            </div>
+            <svg
+                width={size}
+                height={size}
+                viewBox={`0 0 ${size} ${size}`}
+                style={{
+                    transform: `rotate(${rotation}deg)`,
+                    transition: isSpinning ? `transform ${durationSec}s cubic-bezier(0.15, 0.72, 0.14, 0.99)` : 'none',
+                    borderRadius: '50%',
+                    boxShadow: '0 10px 30px rgba(0,0,0,0.35)'
+                }}
+            >
+                {slices.map((s) => (
+                    <g key={s.id}>
+                        <path d={s.d} fill={s.color} stroke="rgba(255,255,255,0.35)" strokeWidth="2" />
+                        <text
+                            x={cx + r * 0.62}
+                            y={cy}
+                            fill="#fff"
+                            fontSize={count > 12 ? '9' : '11'}
+                            fontWeight="700"
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            transform={`rotate(${s.midDeg}, ${cx}, ${cy})`}
+                        >
+                            {s.label}
+                        </text>
+                    </g>
+                ))}
+                <circle cx={cx} cy={cy} r={26} fill="#0f172a" stroke="#fff" strokeWidth="3" />
+            </svg>
+        </div>
+    );
+};
 
 const ArisanAdmin = () => {
     const {
@@ -46,278 +111,296 @@ const ArisanAdmin = () => {
         resetArisan
     } = useCommunity();
 
-    // Auth state
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
-    const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
-    const [authError, setAuthError] = useState('');
-    const [isSuperadmin, setIsSuperadmin] = useState(false);
+    const [authChecked, setAuthChecked] = useState(false);
+    const [adminUser, setAdminUser] = useState(null);
 
-    // UI State
     const [activeTab, setActiveTab] = useState('members');
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [selectedMember, setSelectedMember] = useState(null);
-    const [isSpinning, setIsSpinning] = useState(false);
-    const [winner, setWinner] = useState(null);
-    const [showConfetti, setShowConfetti] = useState(false);
-    const [spinDuration, setSpinDuration] = useState(10);
-    const wheelRef = useRef(null);
 
-    // Form states
+    const [isSpinning, setIsSpinning] = useState(false);
+    const [rotation, setRotation] = useState(0);
+    const [winner, setWinner] = useState(null);
+    const [spinDuration, setSpinDuration] = useState(8);
+    const [spinSnapshot, setSpinSnapshot] = useState([]);
+    const [errorMsg, setErrorMsg] = useState('');
+
+    // Recording
+    const [isRecording, setIsRecording] = useState(false);
+    const [recordedVideoUrl, setRecordedVideoUrl] = useState(null);
+    const mediaRecorderRef = useRef(null);
+    const recordedChunksRef = useRef([]);
+
+    // Forms
     const [newMember, setNewMember] = useState({ name: '', blok: '', phone: '' });
     const [editMember, setEditMember] = useState({});
     const [paymentForm, setPaymentForm] = useState({ period: '', amount: '' });
-    const [settingsForm, setSettingsForm] = useState({
-        name: '',
-        amount: 100000,
-        period: 'monthly'
-    });
+    const [settingsForm, setSettingsForm] = useState({ name: '', amount: 100000, period: 'monthly' });
 
-    // Check auth from session - SSO first
     useEffect(() => {
-        // Check SSO from SuperAdmin Portal first
-        try {
-            const ssoSession = localStorage.getItem('superadmin_session');
-            if (ssoSession) {
-                const parsed = JSON.parse(ssoSession);
-                if (parsed.expiry > Date.now() && parsed.user) {
-                    setIsAuthenticated(true);
-                    setIsSuperadmin(true);
-                    return;
-                }
-            }
-        } catch (e) {
-            // Invalid SSO session
-        }
-
-        // Fallback to module auth
-        const authStatus = sessionStorage.getItem('arisan_admin_auth');
-        if (authStatus === 'true') {
-            setIsAuthenticated(true);
-        }
+        let mounted = true;
+        getAuthorizedCommunityAdmin('arisan').then((user) => {
+            if (!mounted) return;
+            setAdminUser(user);
+            setAuthChecked(true);
+        });
+        return () => { mounted = false; };
     }, []);
 
-    // Initialize settings form
     useEffect(() => {
         if (arisan) {
             setSettingsForm({
-                name: arisan.name || 'Arisan Warga',
+                name: arisan.name || 'Arisan Warga Griya Sakinah',
                 amount: arisan.amount || 100000,
                 period: arisan.period || 'monthly'
             });
         }
     }, [arisan]);
 
-    const handleLogin = (e) => {
-        e.preventDefault();
-        if (password === ADMIN_PASSWORD) {
-            setIsAuthenticated(true);
-            sessionStorage.setItem('arisan_admin_auth', 'true');
-            setAuthError('');
-        } else {
-            setAuthError('Password salah!');
-        }
-    };
-
-    const handleLogout = () => {
-        setIsAuthenticated(false);
-        sessionStorage.removeItem('arisan_admin_auth');
-    };
-
-    const handleAddMember = (e) => {
-        e.preventDefault();
-        if (!newMember.name || !newMember.blok) return;
-        addArisanMember(newMember);
-        setNewMember({ name: '', blok: '', phone: '' });
-        setShowAddModal(false);
-    };
-
-    const handleEditMember = (e) => {
-        e.preventDefault();
-        if (!editMember.name || !editMember.blok) return;
-        updateArisanMember(selectedMember.id, editMember);
-        setShowEditModal(false);
-        setSelectedMember(null);
-    };
-
-    const handleRemoveMember = (member) => {
-        if (window.confirm(`Yakin ingin menghapus ${member.name} dari arisan?`)) {
-            removeArisanMember(member.id);
-        }
-    };
-
-    const handlePayment = (e) => {
-        e.preventDefault();
-        if (!paymentForm.period || !paymentForm.amount) return;
-        recordArisanPayment(selectedMember.id, paymentForm.period, parseInt(paymentForm.amount));
-        setPaymentForm({ period: '', amount: '' });
-        setShowPaymentModal(false);
-        setSelectedMember(null);
-    };
-
-    const handleSaveSettings = (e) => {
-        e.preventDefault();
-        updateArisanSettings(settingsForm);
-        setShowSettingsModal(false);
-    };
-
-    const handleSpin = () => {
-        if (isSpinning || eligibleMembers.length === 0) return;
-
-        setIsSpinning(true);
-        setWinner(null);
-
-        const wheel = wheelRef.current;
-        if (wheel) {
-            const totalRotation = 360 * spinDuration + Math.random() * 720;
-            wheel.style.transition = `transform ${spinDuration}s cubic-bezier(0.17, 0.67, 0.12, 0.99)`;
-            wheel.style.transform = `rotate(${totalRotation}deg)`;
-        }
-
-        setTimeout(() => {
-            const result = spinArisan();
-            setWinner(result);
-            setShowConfetti(true);
-            setIsSpinning(false);
-            setTimeout(() => setShowConfetti(false), 5000);
-        }, spinDuration * 1000);
-    };
-
-    const handleReset = () => {
-        if (window.confirm('Yakin ingin reset arisan? Semua riwayat pemenang akan dihapus.')) {
-            resetArisan();
-            setWinner(null);
-            if (wheelRef.current) {
-                wheelRef.current.style.transition = 'none';
-                wheelRef.current.style.transform = 'rotate(0deg)';
-            }
-        }
-    };
-
-    const openEditModal = (member) => {
-        setSelectedMember(member);
-        setEditMember({ name: member.name, blok: member.blok, phone: member.phone || '' });
-        setShowEditModal(true);
-    };
-
-    const openPaymentModal = (member) => {
-        setSelectedMember(member);
-        setPaymentForm({ period: getCurrentPeriod(), amount: arisan.amount });
-        setShowPaymentModal(true);
-    };
-
-    const formatRupiah = (num) => {
-        return `Rp${new Intl.NumberFormat('id-ID').format(num)}`;
-    };
+    const members = arisan.members || [];
+    const eligibleMembers = members.filter((m) => m.status !== 'inactive' && !m.hasWon);
+    const totalMembers = members.length;
+    const totalPot = (Number(arisan.amount) || 0) * totalMembers;
+    const wonMembers = members.filter((m) => m.hasWon);
+    const displayWheelMembers = isSpinning && spinSnapshot.length > 0 ? spinSnapshot : eligibleMembers;
 
     const getCurrentPeriod = () => {
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     };
 
-    const eligibleMembers = arisan.members?.filter(m => m.status === 'active' && !m.hasWon) || [];
-    const totalMembers = arisan.members?.length || 0;
-    const totalPot = (arisan.amount || 0) * totalMembers;
-    const wonMembers = arisan.members?.filter(m => m.hasWon) || [];
+    const startRecording = async () => {
+        try {
+            setErrorMsg('');
+            setRecordedVideoUrl(null);
+            recordedChunksRef.current = [];
+            const stream = await navigator.mediaDevices.getDisplayMedia({
+                video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+                audio: false
+            });
+            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+                ? 'video/webm;codecs=vp8'
+                : 'video/webm';
+            const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2500000 });
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) recordedChunksRef.current.push(e.data);
+            };
+            recorder.onstop = () => {
+                const blob = new Blob(recordedChunksRef.current, { type: mimeType });
+                setRecordedVideoUrl(URL.createObjectURL(blob));
+                setIsRecording(false);
+                stream.getTracks().forEach((t) => t.stop());
+            };
+            mediaRecorderRef.current = recorder;
+            recorder.start(1000);
+            setIsRecording(true);
+            return true;
+        } catch {
+            setErrorMsg('Tidak bisa merekam layar. Pastikan izin screen sharing diberikan.');
+            return false;
+        }
+    };
 
-    // Login Screen
-    if (!isAuthenticated) {
+    const stopRecording = () => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+            mediaRecorderRef.current.stop();
+        }
+    };
+
+    const downloadVideo = () => {
+        if (!recordedVideoUrl) return;
+        const a = document.createElement('a');
+        a.href = recordedVideoUrl;
+        a.download = `arisan-spin-${new Date().toISOString().slice(0, 10)}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    };
+
+    const handleSpin = () => {
+        if (isSpinning || eligibleMembers.length === 0) return;
+
+        setErrorMsg('');
+        const snapshot = [...eligibleMembers];
+        const winnerIdx = Math.floor(Math.random() * snapshot.length);
+        const chosenWinner = snapshot[winnerIdx];
+        const sliceAngle = 360 / snapshot.length;
+
+        // Top pointer sits at -90deg (same origin as SVG slice 0 start).
+        // Align center of winnerIdx slice to the top pointer, always spinning forward.
+        const targetMod = (360 - ((winnerIdx + 0.5) * sliceAngle)) % 360;
+        const currentMod = ((rotation % 360) + 360) % 360;
+        const deltaToTarget = (targetMod - currentMod + 360) % 360;
+        const fullTurns = Math.max(5, spinDuration) * 360;
+        const nextRotation = rotation + fullTurns + deltaToTarget;
+
+        setSpinSnapshot(snapshot);
+        setWinner(null);
+        setIsSpinning(true);
+        setRotation(nextRotation);
+
+        setTimeout(async () => {
+            try {
+                const saved = await spinArisan(chosenWinner.id);
+                setWinner(saved || chosenWinner);
+            } catch (err) {
+                setErrorMsg(err?.message || 'Gagal menyimpan pemenang arisan.');
+            } finally {
+                setIsSpinning(false);
+                setSpinSnapshot([]);
+                setTimeout(() => stopRecording(), 1500);
+            }
+        }, spinDuration * 1000);
+    };
+
+    const handleSpinWithRecord = async () => {
+        const started = await startRecording();
+        if (started) {
+            setTimeout(() => handleSpin(), 400);
+        }
+    };
+
+    const handleAddMember = async (e) => {
+        e.preventDefault();
+        if (!newMember.name || !newMember.blok) return;
+        try {
+            setErrorMsg('');
+            await addArisanMember(newMember);
+            setNewMember({ name: '', blok: '', phone: '' });
+            setShowAddModal(false);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal menambah anggota.');
+        }
+    };
+
+    const handleEditMember = async (e) => {
+        e.preventDefault();
+        if (!editMember.name || !editMember.blok) return;
+        try {
+            setErrorMsg('');
+            await updateArisanMember(selectedMember.id, editMember);
+            setShowEditModal(false);
+            setSelectedMember(null);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal memperbarui anggota.');
+        }
+    };
+
+    const handleRemoveMember = async (member) => {
+        if (!window.confirm(`Yakin ingin menghapus ${member.name} dari arisan?`)) return;
+        try {
+            setErrorMsg('');
+            await removeArisanMember(member.id);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal menghapus anggota.');
+        }
+    };
+
+    const handlePayment = async (e) => {
+        e.preventDefault();
+        if (!paymentForm.period || !paymentForm.amount) return;
+        try {
+            setErrorMsg('');
+            await recordArisanPayment(selectedMember.id, paymentForm.period, parseInt(paymentForm.amount, 10));
+            setPaymentForm({ period: '', amount: '' });
+            setShowPaymentModal(false);
+            setSelectedMember(null);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal mencatat pembayaran.');
+        }
+    };
+
+    const handleSaveSettings = async (e) => {
+        e.preventDefault();
+        try {
+            setErrorMsg('');
+            await updateArisanSettings(settingsForm);
+            setShowSettingsModal(false);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal menyimpan pengaturan.');
+        }
+    };
+
+    const handleReset = async () => {
+        if (!window.confirm('Yakin ingin reset arisan? Semua riwayat pemenang siklus ini akan dihapus.')) return;
+        try {
+            setErrorMsg('');
+            await resetArisan();
+            setWinner(null);
+            setRotation(0);
+            setRecordedVideoUrl(null);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal mereset arisan.');
+        }
+    };
+
+    if (!authChecked) {
+        return (
+            <div className="arisan-login">
+                <div className="login-card">
+                    <Loader2 size={36} className="spin-icon" />
+                    <p>Memeriksa akses pengurus...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!adminUser) {
         return (
             <div className="arisan-login">
                 <div className="login-card">
                     <div className="login-icon">
-                        <Shield size={48} />
+                        <Shield size={44} />
                     </div>
-                    <h1>Admin Arisan</h1>
-                    <p>Masukkan password untuk mengelola arisan</p>
-
-                    <form onSubmit={handleLogin}>
-                        <div className="password-input">
-                            <input
-                                type={showPassword ? 'text' : 'password'}
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Password admin"
-                                autoFocus
-                            />
-                            <button
-                                type="button"
-                                className="toggle-password"
-                                onClick={() => setShowPassword(!showPassword)}
-                            >
-                                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                            </button>
-                        </div>
-
-                        {authError && (
-                            <div className="auth-error">
-                                <AlertCircle size={16} />
-                                {authError}
-                            </div>
-                        )}
-
-                        <button type="submit" className="login-button">
-                            <Lock size={18} />
-                            Masuk
-                        </button>
-                    </form>
-
+                    <h1>Akses Admin Arisan</h1>
+                    <p>Silakan masuk melalui Portal Admin Griya Sakinah menggunakan akun pengurus (Super Admin atau Admin Arisan).</p>
+                    <Link to="/admin" className="login-button" style={{ textDecoration: 'none', justifyContent: 'center' }}>
+                        <LogIn size={18} /> Masuk ke Portal Admin
+                    </Link>
                     <Link to="/komunitas/arisan" className="back-link">
-                        <ArrowLeft size={16} />
-                        Kembali ke halaman publik
+                        <ArrowLeft size={16} /> Kembali ke halaman publik
                     </Link>
                 </div>
             </div>
         );
     }
 
-    // Admin Dashboard
     return (
         <div className="arisan-admin">
-            {showConfetti && <div className="confetti-overlay" />}
-
-            {/* Header */}
             <header className="admin-header">
                 <div className="header-left">
                     <Link to="/komunitas/arisan" className="back-btn">
                         <ArrowLeft size={20} />
                     </Link>
                     <div>
-                        <h1>🎰 Admin Arisan</h1>
+                        <h1>Admin Arisan</h1>
                         <p>{arisan.name}</p>
                     </div>
                 </div>
                 <div className="header-actions">
-                    {isSuperadmin && (
-                        <Link to="/admin/dashboard" className="admin-portal-btn" style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '8px 16px',
-                            background: 'linear-gradient(135deg, #3b82f6, #2563eb)',
-                            borderRadius: '8px',
-                            color: 'white',
-                            textDecoration: 'none',
-                            fontSize: '13px',
-                            fontWeight: 600
-                        }}>
-                            🏠 Admin Portal
-                        </Link>
-                    )}
-                    <button className="settings-btn" onClick={() => setShowSettingsModal(true)}>
+                    <Link to="/admin/dashboard" className="admin-portal-btn" style={{
+                        display: 'flex', alignItems: 'center', gap: '6px',
+                        padding: '8px 14px', background: '#065f46',
+                        borderRadius: '8px', color: 'white', textDecoration: 'none',
+                        fontSize: '13px', fontWeight: 600
+                    }}>
+                        Admin Portal
+                    </Link>
+                    <button className="settings-btn" onClick={() => setShowSettingsModal(true)} aria-label="Pengaturan">
                         <Settings size={20} />
-                    </button>
-                    <button className="logout-btn" onClick={handleLogout}>
-                        <Lock size={16} />
-                        Logout
                     </button>
                 </div>
             </header>
 
-            {/* Stats */}
+            {errorMsg && (
+                <div className="auth-error" style={{ maxWidth: 1100, margin: '0 auto 14px', justifyContent: 'center' }}>
+                    {errorMsg}
+                </div>
+            )}
+
             <div className="admin-stats">
                 <div className="stat-card emerald">
                     <Users size={24} />
@@ -344,46 +427,30 @@ const ArisanAdmin = () => {
                     <DollarSign size={24} />
                     <div>
                         <span className="value">{formatRupiah(arisan.amount)}</span>
-                        <span className="label">Iuran/Bulan</span>
+                        <span className="label">Iuran/{arisan.period === 'weekly' ? 'Minggu' : 'Bulan'}</span>
                     </div>
                 </div>
             </div>
 
-            {/* Tabs */}
             <div className="admin-tabs">
-                <button
-                    className={`tab ${activeTab === 'members' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('members')}
-                >
-                    <Users size={18} />
-                    Anggota
+                <button className={`tab ${activeTab === 'members' ? 'active' : ''}`} onClick={() => setActiveTab('members')}>
+                    <Users size={18} /> Anggota
                 </button>
-                <button
-                    className={`tab ${activeTab === 'spin' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('spin')}
-                >
-                    <Gift size={18} />
-                    Spin
+                <button className={`tab ${activeTab === 'spin' ? 'active' : ''}`} onClick={() => setActiveTab('spin')}>
+                    <Gift size={18} /> Spin
                 </button>
-                <button
-                    className={`tab ${activeTab === 'history' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('history')}
-                >
-                    <History size={18} />
-                    Riwayat
+                <button className={`tab ${activeTab === 'history' ? 'active' : ''}`} onClick={() => setActiveTab('history')}>
+                    <History size={18} /> Riwayat
                 </button>
             </div>
 
-            {/* Content */}
             <div className="admin-content">
-                {/* Members Tab */}
                 {activeTab === 'members' && (
                     <div className="members-section">
                         <div className="section-header">
                             <h2>Daftar Anggota ({totalMembers})</h2>
                             <button className="add-btn" onClick={() => setShowAddModal(true)}>
-                                <Plus size={18} />
-                                Tambah
+                                <Plus size={18} /> Tambah
                             </button>
                         </div>
 
@@ -399,7 +466,7 @@ const ArisanAdmin = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {arisan.members?.map(member => (
+                                    {members.map((member) => (
                                         <tr key={member.id} className={member.hasWon ? 'won' : ''}>
                                             <td>
                                                 <div className="member-name">
@@ -410,35 +477,35 @@ const ArisanAdmin = () => {
                                             <td><span className="blok-badge">{member.blok}</span></td>
                                             <td>
                                                 <span className={`status-badge ${member.hasWon ? 'won' : 'active'}`}>
-                                                    {member.hasWon ? 'Sudah Menang' : 'Aktif'}
+                                                    {member.hasWon ? 'Sudah Menang' : member.status === 'inactive' ? 'Nonaktif' : 'Aktif'}
                                                 </span>
                                             </td>
-                                            <td>
-                                                <span className="payment-count">
-                                                    {member.payments?.length || 0} kali bayar
-                                                </span>
-                                            </td>
+                                            <td><span className="payment-count">{member.payments?.length || 0} kali bayar</span></td>
                                             <td>
                                                 <div className="action-buttons">
                                                     <button
                                                         className="action-btn payment"
-                                                        onClick={() => openPaymentModal(member)}
+                                                        onClick={() => {
+                                                            setSelectedMember(member);
+                                                            setPaymentForm({ period: getCurrentPeriod(), amount: arisan.amount });
+                                                            setShowPaymentModal(true);
+                                                        }}
                                                         title="Catat Pembayaran"
                                                     >
                                                         <DollarSign size={16} />
                                                     </button>
                                                     <button
                                                         className="action-btn edit"
-                                                        onClick={() => openEditModal(member)}
+                                                        onClick={() => {
+                                                            setSelectedMember(member);
+                                                            setEditMember({ name: member.name, blok: member.blok, phone: member.phone || '', status: member.status || 'active' });
+                                                            setShowEditModal(true);
+                                                        }}
                                                         title="Edit"
                                                     >
                                                         <Edit2 size={16} />
                                                     </button>
-                                                    <button
-                                                        className="action-btn delete"
-                                                        onClick={() => handleRemoveMember(member)}
-                                                        title="Hapus"
-                                                    >
+                                                    <button className="action-btn delete" onClick={() => handleRemoveMember(member)} title="Hapus">
                                                         <Trash2 size={16} />
                                                     </button>
                                                 </div>
@@ -451,19 +518,17 @@ const ArisanAdmin = () => {
                     </div>
                 )}
 
-                {/* Spin Tab */}
                 {activeTab === 'spin' && (
                     <div className="spin-section">
                         <div className="spin-info">
                             <h3>Peserta Eligible: {eligibleMembers.length}</h3>
-                            <p>{eligibleMembers.map(m => m.name).join(', ') || 'Tidak ada peserta eligible'}</p>
+                            <p>{eligibleMembers.map((m) => m.name).join(', ') || 'Tidak ada peserta eligible'}</p>
                         </div>
 
-                        {/* Duration selector */}
                         <div className="duration-selector">
                             <label>Durasi Putar:</label>
                             <div className="duration-options">
-                                {[5, 10, 15, 20, 30].map(sec => (
+                                {[5, 8, 12, 15].map((sec) => (
                                     <button
                                         key={sec}
                                         className={`duration-btn ${spinDuration === sec ? 'active' : ''}`}
@@ -476,29 +541,13 @@ const ArisanAdmin = () => {
                             </div>
                         </div>
 
-                        <div className="wheel-container">
-                            <div className="wheel-pointer">▼</div>
-                            <div className="wheel" ref={wheelRef}>
-                                {eligibleMembers.map((member, index) => {
-                                    const rotation = (360 / eligibleMembers.length) * index;
-                                    const colors = ['#10b981', '#3b82f6', '#a855f7', '#f59e0b', '#ec4899', '#14b8a6'];
-                                    return (
-                                        <div
-                                            key={member.id}
-                                            className="wheel-segment"
-                                            style={{
-                                                transform: `rotate(${rotation}deg)`,
-                                                background: colors[index % colors.length]
-                                            }}
-                                        >
-                                            <span>{member.name}</span>
-                                        </div>
-                                    );
-                                })}
-                                <div className="wheel-center">
-                                    <Gift size={32} />
-                                </div>
-                            </div>
+                        <div style={{ margin: '24px 0' }}>
+                            <ArisanWheelSvg
+                                members={displayWheelMembers}
+                                rotation={rotation}
+                                durationSec={spinDuration}
+                                isSpinning={isSpinning}
+                            />
                         </div>
 
                         <div className="spin-actions">
@@ -507,18 +556,35 @@ const ArisanAdmin = () => {
                                 onClick={handleSpin}
                                 disabled={isSpinning || eligibleMembers.length === 0}
                             >
-                                <RefreshCw size={24} className={isSpinning ? 'spin-icon' : ''} />
+                                <RefreshCw size={20} className={isSpinning ? 'spin-icon' : ''} />
                                 {isSpinning ? `Memutar ${spinDuration}s...` : 'PUTAR!'}
                             </button>
-                            <button className="reset-btn" onClick={handleReset}>
-                                Reset Arisan
+                            <button
+                                className="settings-btn"
+                                onClick={handleSpinWithRecord}
+                                disabled={isSpinning || eligibleMembers.length === 0 || isRecording}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 14px' }}
+                            >
+                                <Video size={18} />
+                                {isRecording ? 'Merekam...' : 'Putar + Rekam'}
+                            </button>
+                            <button className="reset-btn" onClick={handleReset} disabled={isSpinning}>
+                                Reset Siklus
                             </button>
                         </div>
 
+                        {recordedVideoUrl && !isSpinning && (
+                            <div style={{ marginTop: 16, textAlign: 'center' }}>
+                                <button className="add-btn" onClick={downloadVideo} style={{ margin: '0 auto' }}>
+                                    <Download size={16} /> Download Video (.webm)
+                                </button>
+                            </div>
+                        )}
+
                         {winner && (
                             <div className="winner-announcement">
-                                <Trophy size={48} />
-                                <h2>🎉 Selamat!</h2>
+                                <Trophy size={44} />
+                                <h2>Selamat!</h2>
                                 <p className="winner-name">{winner.name}</p>
                                 <p className="winner-blok">Blok {winner.blok}</p>
                                 <p className="winner-amount">Mendapat {formatRupiah(totalPot)}</p>
@@ -527,14 +593,13 @@ const ArisanAdmin = () => {
                     </div>
                 )}
 
-                {/* History Tab */}
                 {activeTab === 'history' && (
                     <div className="history-section">
                         <h2>Riwayat Pemenang</h2>
                         {arisan.history?.length > 0 ? (
                             <div className="history-list">
                                 {arisan.history.map((item, idx) => (
-                                    <div key={idx} className="history-item">
+                                    <div key={item.id || idx} className="history-item">
                                         <div className="history-rank">#{idx + 1}</div>
                                         <div className="history-info">
                                             <span className="history-name">{item.winner}</span>
@@ -542,12 +607,9 @@ const ArisanAdmin = () => {
                                         </div>
                                         <div className="history-meta">
                                             <span className="history-date">
-                                                <Calendar size={14} />
-                                                {new Date(item.date).toLocaleDateString('id-ID')}
+                                                <Calendar size={14} /> {formatIndoDate(item.date)}
                                             </span>
-                                            <span className="history-amount">
-                                                {formatRupiah(item.amount || 0)}
-                                            </span>
+                                            <span className="history-amount">{formatRupiah(item.amount || 0)}</span>
                                         </div>
                                     </div>
                                 ))}
@@ -562,120 +624,77 @@ const ArisanAdmin = () => {
                 )}
             </div>
 
-            {/* Add Member Modal */}
             {showAddModal && (
                 <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
-                    <div className="modal" onClick={e => e.stopPropagation()}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h2>Tambah Anggota</h2>
-                            <button className="close-btn" onClick={() => setShowAddModal(false)}>
-                                <X size={20} />
-                            </button>
+                            <button className="close-btn" onClick={() => setShowAddModal(false)}><X size={20} /></button>
                         </div>
                         <form onSubmit={handleAddMember} className="modal-form">
                             <div className="form-group">
                                 <label>Nama Lengkap</label>
-                                <input
-                                    type="text"
-                                    value={newMember.name}
-                                    onChange={e => setNewMember({ ...newMember, name: e.target.value })}
-                                    placeholder="Masukkan nama"
-                                    required
-                                />
+                                <input type="text" value={newMember.name} onChange={(e) => setNewMember({ ...newMember, name: e.target.value })} placeholder="Masukkan nama" required />
                             </div>
                             <div className="form-group">
                                 <label>Blok Rumah</label>
-                                <input
-                                    type="text"
-                                    value={newMember.blok}
-                                    onChange={e => setNewMember({ ...newMember, blok: e.target.value })}
-                                    placeholder="Contoh: A-01"
-                                    required
-                                />
+                                <input type="text" value={newMember.blok} onChange={(e) => setNewMember({ ...newMember, blok: e.target.value })} placeholder="Contoh: A-12 / B-5" required />
                             </div>
                             <div className="form-group">
                                 <label>No. HP (Opsional)</label>
-                                <input
-                                    type="text"
-                                    value={newMember.phone}
-                                    onChange={e => setNewMember({ ...newMember, phone: e.target.value })}
-                                    placeholder="08xxxxxxxxxx"
-                                />
+                                <input type="text" value={newMember.phone} onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })} placeholder="08xxxxxxxxxx" />
                             </div>
                             <div className="modal-actions">
-                                <button type="button" className="cancel-btn" onClick={() => setShowAddModal(false)}>
-                                    Batal
-                                </button>
-                                <button type="submit" className="submit-btn">
-                                    <Plus size={18} />
-                                    Tambah
-                                </button>
+                                <button type="button" className="cancel-btn" onClick={() => setShowAddModal(false)}>Batal</button>
+                                <button type="submit" className="submit-btn"><Plus size={18} /> Tambah</button>
                             </div>
                         </form>
                     </div>
                 </div>
             )}
 
-            {/* Edit Member Modal */}
             {showEditModal && (
                 <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
-                    <div className="modal" onClick={e => e.stopPropagation()}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h2>Edit Anggota</h2>
-                            <button className="close-btn" onClick={() => setShowEditModal(false)}>
-                                <X size={20} />
-                            </button>
+                            <button className="close-btn" onClick={() => setShowEditModal(false)}><X size={20} /></button>
                         </div>
                         <form onSubmit={handleEditMember} className="modal-form">
                             <div className="form-group">
                                 <label>Nama Lengkap</label>
-                                <input
-                                    type="text"
-                                    value={editMember.name}
-                                    onChange={e => setEditMember({ ...editMember, name: e.target.value })}
-                                    required
-                                />
+                                <input type="text" value={editMember.name || ''} onChange={(e) => setEditMember({ ...editMember, name: e.target.value })} required />
                             </div>
                             <div className="form-group">
                                 <label>Blok Rumah</label>
-                                <input
-                                    type="text"
-                                    value={editMember.blok}
-                                    onChange={e => setEditMember({ ...editMember, blok: e.target.value })}
-                                    required
-                                />
+                                <input type="text" value={editMember.blok || ''} onChange={(e) => setEditMember({ ...editMember, blok: e.target.value })} required />
                             </div>
                             <div className="form-group">
                                 <label>No. HP</label>
-                                <input
-                                    type="text"
-                                    value={editMember.phone}
-                                    onChange={e => setEditMember({ ...editMember, phone: e.target.value })}
-                                />
+                                <input type="text" value={editMember.phone || ''} onChange={(e) => setEditMember({ ...editMember, phone: e.target.value })} />
+                            </div>
+                            <div className="form-group">
+                                <label>Status</label>
+                                <select value={editMember.status || 'active'} onChange={(e) => setEditMember({ ...editMember, status: e.target.value })}>
+                                    <option value="active">Aktif</option>
+                                    <option value="inactive">Nonaktif</option>
+                                </select>
                             </div>
                             <div className="modal-actions">
-                                <button type="button" className="cancel-btn" onClick={() => setShowEditModal(false)}>
-                                    Batal
-                                </button>
-                                <button type="submit" className="submit-btn">
-                                    <Save size={18} />
-                                    Simpan
-                                </button>
+                                <button type="button" className="cancel-btn" onClick={() => setShowEditModal(false)}>Batal</button>
+                                <button type="submit" className="submit-btn"><Save size={18} /> Simpan</button>
                             </div>
                         </form>
                     </div>
                 </div>
             )}
 
-            {/* Payment Modal */}
             {showPaymentModal && (
                 <div className="modal-overlay" onClick={() => setShowPaymentModal(false)}>
-                    <div className="modal" onClick={e => e.stopPropagation()}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h2>Catat Pembayaran</h2>
-                            <button className="close-btn" onClick={() => setShowPaymentModal(false)}>
-                                <X size={20} />
-                            </button>
+                            <button className="close-btn" onClick={() => setShowPaymentModal(false)}><X size={20} /></button>
                         </div>
                         <div className="payment-info">
                             <p>Anggota: <strong>{selectedMember?.name}</strong></p>
@@ -684,83 +703,47 @@ const ArisanAdmin = () => {
                         <form onSubmit={handlePayment} className="modal-form">
                             <div className="form-group">
                                 <label>Periode (YYYY-MM)</label>
-                                <input
-                                    type="month"
-                                    value={paymentForm.period}
-                                    onChange={e => setPaymentForm({ ...paymentForm, period: e.target.value })}
-                                    required
-                                />
+                                <input type="month" value={paymentForm.period} onChange={(e) => setPaymentForm({ ...paymentForm, period: e.target.value })} required />
                             </div>
                             <div className="form-group">
                                 <label>Jumlah Iuran</label>
-                                <input
-                                    type="number"
-                                    value={paymentForm.amount}
-                                    onChange={e => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                                    required
-                                />
+                                <input type="number" min="1000" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required />
                             </div>
                             <div className="modal-actions">
-                                <button type="button" className="cancel-btn" onClick={() => setShowPaymentModal(false)}>
-                                    Batal
-                                </button>
-                                <button type="submit" className="submit-btn">
-                                    <CheckCircle size={18} />
-                                    Catat
-                                </button>
+                                <button type="button" className="cancel-btn" onClick={() => setShowPaymentModal(false)}>Batal</button>
+                                <button type="submit" className="submit-btn"><CheckCircle size={18} /> Catat</button>
                             </div>
                         </form>
                     </div>
                 </div>
             )}
 
-            {/* Settings Modal */}
             {showSettingsModal && (
                 <div className="modal-overlay" onClick={() => setShowSettingsModal(false)}>
-                    <div className="modal" onClick={e => e.stopPropagation()}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h2>Pengaturan Arisan</h2>
-                            <button className="close-btn" onClick={() => setShowSettingsModal(false)}>
-                                <X size={20} />
-                            </button>
+                            <button className="close-btn" onClick={() => setShowSettingsModal(false)}><X size={20} /></button>
                         </div>
                         <form onSubmit={handleSaveSettings} className="modal-form">
                             <div className="form-group">
                                 <label>Nama Arisan</label>
-                                <input
-                                    type="text"
-                                    value={settingsForm.name}
-                                    onChange={e => setSettingsForm({ ...settingsForm, name: e.target.value })}
-                                    required
-                                />
+                                <input type="text" value={settingsForm.name} onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })} required />
                             </div>
                             <div className="form-group">
-                                <label>Iuran per Bulan (Rp)</label>
-                                <input
-                                    type="number"
-                                    value={settingsForm.amount}
-                                    onChange={e => setSettingsForm({ ...settingsForm, amount: parseInt(e.target.value) })}
-                                    required
-                                />
+                                <label>Iuran per Periode (Rp)</label>
+                                <input type="number" min="0" value={settingsForm.amount} onChange={(e) => setSettingsForm({ ...settingsForm, amount: parseInt(e.target.value, 10) || 0 })} required />
                             </div>
                             <div className="form-group">
                                 <label>Periode</label>
-                                <select
-                                    value={settingsForm.period}
-                                    onChange={e => setSettingsForm({ ...settingsForm, period: e.target.value })}
-                                >
+                                <select value={settingsForm.period} onChange={(e) => setSettingsForm({ ...settingsForm, period: e.target.value })}>
                                     <option value="weekly">Mingguan</option>
                                     <option value="monthly">Bulanan</option>
                                 </select>
                             </div>
                             <div className="modal-actions">
-                                <button type="button" className="cancel-btn" onClick={() => setShowSettingsModal(false)}>
-                                    Batal
-                                </button>
-                                <button type="submit" className="submit-btn">
-                                    <Save size={18} />
-                                    Simpan
-                                </button>
+                                <button type="button" className="cancel-btn" onClick={() => setShowSettingsModal(false)}>Batal</button>
+                                <button type="submit" className="submit-btn"><Save size={18} /> Simpan</button>
                             </div>
                         </form>
                     </div>

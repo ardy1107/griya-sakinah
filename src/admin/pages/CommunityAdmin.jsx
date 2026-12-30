@@ -1,68 +1,75 @@
 /**
- * Community Admin Panel
- * Unified management panel for all community features
- * Used within Superadmin dashboard
+ * Community Admin Panel (Unified)
+ * Manages ALL 5 community features + Direktori using the exact same
+ * CommunityProvider / Supabase-first service layer as /komunitas/*.
  */
-
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
-    Users, Trophy, Gift, Calendar, Heart, Home,
-    Plus, Edit2, Trash2, Check, X,
-    RefreshCw, DollarSign, Phone, Search, Filter,
-    ChevronLeft, ChevronRight, Save, MapPin
+    Users, Trophy, Gift, Calendar, Heart, Home, Megaphone, Shovel,
+    Plus, Edit2, Trash2, Check, X, DollarSign, Phone, Search,
+    Save, MapPin, Pin, RefreshCw, ExternalLink, Loader2, CheckCircle
 } from 'lucide-react';
+import { CommunityProvider, useCommunity } from '../../community/contexts/CommunityContext';
+import {
+    STORAGE_KEYS,
+    fetchTakjilSchedule,
+    toggleTakjilSlotDone,
+    updateTakjilSlotDonor,
+    formatLocalDateISO,
+    formatIndoDate,
+    formatRupiah
+} from '../../services/communityService';
 import './CommunityAdmin.css';
 
-// Get community data from localStorage
-const STORAGE_KEYS = {
-    ARISAN: 'griya_arisan',
-    TAKJIL: 'griya_takjil_schedule',
-    PEDULI: 'griya_peduli',
-    DIREKTORI: 'griya_direktori_warga'
-};
-
-const getData = (key, defaultValue = {}) => {
-    const data = localStorage.getItem(key);
-    return data ? JSON.parse(data) : defaultValue;
-};
-
-const setData = (key, value) => {
-    localStorage.setItem(key, JSON.stringify(value));
-};
-
-const formatRupiah = (num) => `Rp${new Intl.NumberFormat('id-ID').format(num)}`;
-
-const CommunityAdmin = () => {
-    const [activePanel, setActivePanel] = useState('arisan');
+const CommunityAdminInner = () => {
+    const { dataSource, loading } = useCommunity();
+    const [activePanel, setActivePanel] = useState('takjil');
 
     const panels = [
+        { id: 'takjil', label: 'Takjil', icon: Calendar, color: '#0d9488' },
+        { id: 'pengumuman', label: 'Pengumuman', icon: Megaphone, color: '#0284c7' },
+        { id: 'kerja_bakti', label: 'Kerja Bakti', icon: Shovel, color: '#d97706' },
         { id: 'arisan', label: 'Arisan', icon: Gift, color: '#10B981' },
-        { id: 'takjil', label: 'Takjil', icon: Calendar, color: '#F59E0B' },
-        { id: 'peduli', label: 'Peduli', icon: Heart, color: '#EC4899' },
+        { id: 'peduli', label: 'Peduli', icon: Heart, color: '#e11d48' },
         { id: 'direktori', label: 'Direktori', icon: Home, color: '#3B82F6' }
     ];
 
     return (
         <div className="community-admin">
-            {/* Panel Tabs */}
-            <div className="panel-tabs">
-                {panels.map(panel => (
+            <div className={`ca-source-bar ${dataSource === 'supabase' ? 'live' : 'local'}`}>
+                <span>
+                    {loading
+                        ? 'Memuat data komunitas...'
+                        : dataSource === 'supabase'
+                            ? 'Terhubung database live (sinkron ke seluruh warga)'
+                            : 'Mode lokal untuk Pengumuman/Kerja Bakti/Arisan/Peduli (jalankan sql/community_setup.sql untuk sinkronisasi server)'}
+                </span>
+                <Link to="/komunitas" className="ca-preview-link">
+                    <ExternalLink size={13} /> Lihat Hub Warga
+                </Link>
+            </div>
+
+            <div className="panel-tabs ca-tabs-scroll">
+                {panels.map((panel) => (
                     <button
                         key={panel.id}
+                        type="button"
                         className={`panel-tab ${activePanel === panel.id ? 'active' : ''}`}
                         onClick={() => setActivePanel(panel.id)}
                         style={{ '--tab-color': panel.color }}
                     >
-                        <panel.icon size={18} />
+                        <panel.icon size={16} />
                         <span>{panel.label}</span>
                     </button>
                 ))}
             </div>
 
-            {/* Panel Content */}
             <div className="panel-content">
-                {activePanel === 'arisan' && <ArisanPanel />}
                 {activePanel === 'takjil' && <TakjilPanel />}
+                {activePanel === 'pengumuman' && <PengumumanPanel />}
+                {activePanel === 'kerja_bakti' && <KerjaBaktiPanel />}
+                {activePanel === 'arisan' && <ArisanPanel />}
                 {activePanel === 'peduli' && <PeduliPanel />}
                 {activePanel === 'direktori' && <DirektoriPanel />}
             </div>
@@ -70,190 +77,292 @@ const CommunityAdmin = () => {
     );
 };
 
-// ========== ARISAN PANEL ==========
-const ArisanPanel = () => {
-    const [arisan, setArisan] = useState({ members: [], history: [], amount: 100000 });
-    const [showModal, setShowModal] = useState(false);
-    const [editingMember, setEditingMember] = useState(null);
-    const [formData, setFormData] = useState({ name: '', blok: '', phone: '' });
-    const [isSpinning, setIsSpinning] = useState(false);
-    const [winner, setWinner] = useState(null);
-    const wheelRef = useRef(null);
+const CommunityAdmin = () => (
+    <CommunityProvider>
+        <CommunityAdminInner />
+    </CommunityProvider>
+);
+
+// ========== TAKJIL PANEL (Live Musholla Supabase) ==========
+const COLS = ['nasi1', 'nasi2', 'takjil', 'minuman'];
+const COL_LABEL = { nasi1: 'Nasi 1', nasi2: 'Nasi 2', takjil: 'Takjil', minuman: 'Minuman' };
+
+const TakjilPanel = () => {
+    const [rows, setRows] = useState([]);
+    const [years, setYears] = useState([2026]);
+    const [selectedYear, setSelectedYear] = useState(2026);
+    const [loading, setLoading] = useState(true);
+    const [source, setSource] = useState('loading');
+    const [editing, setEditing] = useState(null);
+    const [form, setForm] = useState({ nama: '', blok: '' });
+    const [savingKey, setSavingKey] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+
+    const load = async () => {
+        setLoading(true);
+        setErrorMsg('');
+        const res = await fetchTakjilSchedule();
+        setSource(res.source);
+        if (res.source === 'supabase') {
+            setRows(res.data);
+            setYears(res.years);
+            setSelectedYear((prev) => (res.years.includes(prev) ? prev : res.years[0]));
+        } else {
+            setErrorMsg(res.error || 'Database Musholla belum terhubung.');
+        }
+        setLoading(false);
+    };
 
     useEffect(() => {
-        setArisan(getData(STORAGE_KEYS.ARISAN, { members: [], history: [], amount: 100000 }));
+        load();
     }, []);
 
-    const saveArisan = (data) => {
-        setArisan(data);
-        setData(STORAGE_KEYS.ARISAN, data);
+    const visibleRows = rows.filter((r) => (Number(r.tahun) || 2026) === selectedYear);
+
+    const handleToggle = async (row, col) => {
+        const key = `${row.id}-${col}`;
+        const nextVal = !row[`${col}_done`];
+        setSavingKey(key);
+        setErrorMsg('');
+        try {
+            await toggleTakjilSlotDone(row.id, col, nextVal);
+            setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, [`${col}_done`]: nextVal } : r)));
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal memperbarui status.');
+        } finally {
+            setSavingKey('');
+        }
     };
 
-    const handleAddMember = (e) => {
+    const handleSaveEdit = async (e) => {
         e.preventDefault();
-        const newMember = {
-            id: `m${Date.now()}`,
-            ...formData,
-            status: 'active',
-            hasWon: false,
-            payments: []
-        };
-        saveArisan({ ...arisan, members: [...arisan.members, newMember] });
-        setFormData({ name: '', blok: '', phone: '' });
-        setShowModal(false);
-    };
-
-    const handleEditMember = (e) => {
-        e.preventDefault();
-        const updatedMembers = arisan.members.map(m =>
-            m.id === editingMember.id ? { ...m, ...formData } : m
-        );
-        saveArisan({ ...arisan, members: updatedMembers });
-        setShowModal(false);
-        setEditingMember(null);
-    };
-
-    const handleRemoveMember = (id) => {
-        if (window.confirm('Hapus anggota ini?')) {
-            saveArisan({ ...arisan, members: arisan.members.filter(m => m.id !== id) });
+        if (!editing) return;
+        setSavingKey(`${editing.id}-${editing.col}`);
+        setErrorMsg('');
+        try {
+            await updateTakjilSlotDonor(editing.id, editing.col, form.nama, form.blok);
+            setRows((prev) => prev.map((r) =>
+                r.id === editing.id
+                    ? { ...r, [`${editing.col}_nama`]: form.nama.trim() || null, [`${editing.col}_blok`]: form.blok.trim() || null }
+                    : r
+            ));
+            setEditing(null);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal menyimpan donatur.');
+        } finally {
+            setSavingKey('');
         }
     };
 
-    const handleSpin = () => {
-        const eligible = arisan.members.filter(m => !m.hasWon);
-        if (isSpinning || eligible.length < 2) return;
+    if (loading) {
+        return <div className="ca-loading"><Loader2 size={24} className="spinning" /> Memuat jadwal takjil live...</div>;
+    }
 
-        setIsSpinning(true);
-        setWinner(null);
+    return (
+        <div className="takjil-panel">
+            <div className="panel-header">
+                <h3>
+                    Jadwal Donatur Takjil ({source === 'supabase' ? 'Live Musholla DB' : 'Offline'})
+                </h3>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {years.length > 1 && (
+                        <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+                        </select>
+                    )}
+                    <button type="button" className="btn-add" onClick={load}>
+                        <RefreshCw size={14} /> Muat Ulang
+                    </button>
+                    <Link to="/komunitas/takjil/admin" className="ca-link-btn">
+                        <ExternalLink size={13} /> Layar Penuh
+                    </Link>
+                </div>
+            </div>
 
-        if (wheelRef.current) {
-            const rotation = 360 * 10 + Math.random() * 360;
-            wheelRef.current.style.transition = 'transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
-            wheelRef.current.style.transform = `rotate(${rotation}deg)`;
-        }
+            {errorMsg && <div className="ca-error">{errorMsg}</div>}
 
-        setTimeout(() => {
-            const selected = eligible[Math.floor(Math.random() * eligible.length)];
-            setWinner(selected);
-            setIsSpinning(false);
+            <div className="ca-takjil-table-wrap">
+                <table className="ca-takjil-table">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Tanggal</th>
+                            {COLS.map((c) => <th key={c}>{COL_LABEL[c]}</th>)}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {visibleRows.map((row) => (
+                            <tr key={row.id || row.no}>
+                                <td>{row.no}</td>
+                                <td>{row.tanggal}</td>
+                                {COLS.map((col) => {
+                                    const nama = row[`${col}_nama`];
+                                    const blok = row[`${col}_blok`];
+                                    const done = Boolean(row[`${col}_done`]);
+                                    const busy = savingKey === `${row.id}-${col}`;
+                                    return (
+                                        <td key={col} className={done ? 'done' : ''}>
+                                            <div className="ca-slot-cell">
+                                                <button
+                                                    type="button"
+                                                    className="ca-slot-toggle"
+                                                    disabled={busy}
+                                                    onClick={() => handleToggle(row, col)}
+                                                    title="Klik untuk ubah status selesai"
+                                                >
+                                                    {done ? '✅' : '⏳'} {nama || '-'} {blok ? `(${blok})` : ''}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="ca-slot-edit"
+                                                    onClick={() => {
+                                                        setEditing({ id: row.id, col, tanggal: row.tanggal });
+                                                        setForm({ nama: nama || '', blok: blok || '' });
+                                                    }}
+                                                    title="Edit donatur"
+                                                >
+                                                    <Edit2 size={12} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
-            // Save winner
-            const updatedMembers = arisan.members.map(m =>
-                m.id === selected.id ? { ...m, hasWon: true, wonDate: new Date().toISOString() } : m
-            );
-            const newHistory = [
-                { date: new Date().toISOString(), winner: selected.name, blok: selected.blok, amount: arisan.amount * arisan.members.length },
-                ...arisan.history
-            ];
-            saveArisan({ ...arisan, members: updatedMembers, history: newHistory });
-        }, 5000);
-    };
+            {editing && (
+                <div className="panel-modal">
+                    <div className="modal-box">
+                        <h4>Edit {COL_LABEL[editing.col]} — {editing.tanggal}</h4>
+                        <form onSubmit={handleSaveEdit}>
+                            <input
+                                type="text"
+                                placeholder="Nama Donatur"
+                                value={form.nama}
+                                onChange={(e) => setForm({ ...form, nama: e.target.value })}
+                            />
+                            <input
+                                type="text"
+                                placeholder="Blok (A-12 / B-5 / Kav)"
+                                value={form.blok}
+                                onChange={(e) => setForm({ ...form, blok: e.target.value })}
+                            />
+                            <div className="modal-buttons">
+                                <button type="button" onClick={() => setEditing(null)}>Batal</button>
+                                <button type="submit"><Check size={16} /> Simpan</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
 
-    const handleReset = () => {
-        if (window.confirm('Reset semua status pemenang?')) {
-            const resetMembers = arisan.members.map(m => ({ ...m, hasWon: false, wonDate: null }));
-            saveArisan({ ...arisan, members: resetMembers, history: [] });
-            setWinner(null);
-        }
-    };
+// ========== PENGUMUMAN PANEL ==========
+const PengumumanPanel = () => {
+    const { announcements, addAnnouncement, updateAnnouncement, deleteAnnouncement } = useCommunity();
+    const [showModal, setShowModal] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+    const [form, setForm] = useState({ title: '', content: '', type: 'info', pinned: false, author: 'Pengurus Griya Sakinah' });
+    const [errorMsg, setErrorMsg] = useState('');
 
-    const openEditModal = (member) => {
-        setEditingMember(member);
-        setFormData({ name: member.name, blok: member.blok, phone: member.phone || '' });
+    const openNew = () => {
+        setEditingItem(null);
+        setForm({ title: '', content: '', type: 'info', pinned: false, author: 'Pengurus Griya Sakinah' });
+        setErrorMsg('');
         setShowModal(true);
     };
 
-    const eligible = arisan.members.filter(m => !m.hasWon);
-    const totalPot = arisan.amount * arisan.members.length;
+    const openEdit = (ann) => {
+        setEditingItem(ann);
+        setForm({ title: ann.title, content: ann.content, type: ann.type || 'info', pinned: Boolean(ann.pinned), author: ann.author || '' });
+        setErrorMsg('');
+        setShowModal(true);
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            setErrorMsg('');
+            if (editingItem) {
+                await updateAnnouncement(editingItem.id, form);
+            } else {
+                await addAnnouncement(form);
+            }
+            setShowModal(false);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal menyimpan pengumuman.');
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('Hapus pengumuman ini?')) return;
+        await deleteAnnouncement(id);
+    };
 
     return (
-        <div className="arisan-panel">
-            {/* Stats */}
-            <div className="panel-stats">
-                <div className="stat emerald">
-                    <Users size={20} />
-                    <div>
-                        <span className="value">{arisan.members.length}</span>
-                        <span className="label">Anggota</span>
-                    </div>
-                </div>
-                <div className="stat blue">
-                    <Gift size={20} />
-                    <div>
-                        <span className="value">{formatRupiah(totalPot)}</span>
-                        <span className="label">Total Pot</span>
-                    </div>
-                </div>
-                <div className="stat gold">
-                    <Trophy size={20} />
-                    <div>
-                        <span className="value">{eligible.length}</span>
-                        <span className="label">Belum Menang</span>
-                    </div>
-                </div>
+        <div className="pengumuman-panel">
+            <div className="panel-header">
+                <h3>Pengumuman Warga ({announcements.length})</h3>
+                <button type="button" className="btn-add" onClick={openNew}>
+                    <Plus size={16} /> Tambah
+                </button>
             </div>
 
-            <div className="arisan-content">
-                {/* Members List */}
-                <div className="members-section">
-                    <div className="section-header">
-                        <h3>Daftar Anggota</h3>
-                        <button className="btn-add" onClick={() => { setEditingMember(null); setFormData({ name: '', blok: '', phone: '' }); setShowModal(true); }}>
-                            <Plus size={16} /> Tambah
-                        </button>
-                    </div>
-                    <div className="members-list">
-                        {arisan.members.map(member => (
-                            <div key={member.id} className={`member-item ${member.hasWon ? 'won' : ''}`}>
-                                <div className="member-info">
-                                    <span className="name">{member.name}</span>
-                                    <span className="blok">{member.blok}</span>
-                                </div>
-                                {member.hasWon && <span className="won-badge"><Trophy size={12} /> Menang</span>}
-                                <div className="member-actions">
-                                    <button onClick={() => openEditModal(member)}><Edit2 size={14} /></button>
-                                    <button onClick={() => handleRemoveMember(member.id)}><Trash2 size={14} /></button>
-                                </div>
+            {announcements.length === 0 ? (
+                <p className="ca-empty">Belum ada pengumuman. Klik &quot;Tambah&quot; untuk membuat info pertama.</p>
+            ) : (
+                <div className="members-list" style={{ maxHeight: 420 }}>
+                    {announcements.map((ann) => (
+                        <div key={ann.id} className="member-item" style={{ alignItems: 'flex-start' }}>
+                            <div className="member-info">
+                                <span className="name">
+                                    {ann.pinned && '📌 '}
+                                    {ann.title}
+                                </span>
+                                <span className="blok" style={{ marginTop: 2 }}>
+                                    {ann.type.toUpperCase()} • {formatIndoDate(ann.createdAt)}
+                                </span>
+                                <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 0' }}>{ann.content}</p>
                             </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Spin Section */}
-                <div className="spin-section">
-                    <h3>Spin Wheel</h3>
-                    <div className="mini-wheel" ref={wheelRef}>
-                        {eligible.map((m, i) => (
-                            <div key={m.id} className="wheel-name" style={{ transform: `rotate(${(360 / eligible.length) * i}deg)` }}>
-                                {m.name}
+                            <div className="member-actions">
+                                <button
+                                    type="button"
+                                    title={ann.pinned ? 'Lepas sematan' : 'Sematkan'}
+                                    onClick={() => updateAnnouncement(ann.id, { pinned: !ann.pinned })}
+                                >
+                                    <Pin size={14} />
+                                </button>
+                                <button type="button" onClick={() => openEdit(ann)} title="Edit"><Edit2 size={14} /></button>
+                                <button type="button" onClick={() => handleDelete(ann.id)} title="Hapus"><Trash2 size={14} /></button>
                             </div>
-                        ))}
-                    </div>
-                    <div className="spin-buttons">
-                        <button className="btn-spin" onClick={handleSpin} disabled={isSpinning || eligible.length < 2}>
-                            <RefreshCw size={18} className={isSpinning ? 'spinning' : ''} />
-                            {isSpinning ? 'Memutar...' : 'PUTAR'}
-                        </button>
-                        <button className="btn-reset" onClick={handleReset}>Reset</button>
-                    </div>
-                    {winner && (
-                        <div className="winner-box">
-                            <Trophy size={24} />
-                            <span>Pemenang: <strong>{winner.name}</strong> ({winner.blok})</span>
                         </div>
-                    )}
+                    ))}
                 </div>
-            </div>
+            )}
 
-            {/* Modal */}
             {showModal && (
                 <div className="panel-modal">
                     <div className="modal-box">
-                        <h4>{editingMember ? 'Edit Anggota' : 'Tambah Anggota'}</h4>
-                        <form onSubmit={editingMember ? handleEditMember : handleAddMember}>
-                            <input type="text" placeholder="Nama" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} required />
-                            <input type="text" placeholder="Blok (A-01)" value={formData.blok} onChange={e => setFormData({ ...formData, blok: e.target.value })} required />
-                            <input type="text" placeholder="No. HP" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
+                        <h4>{editingItem ? 'Edit Pengumuman' : 'Buat Pengumuman'}</h4>
+                        <form onSubmit={handleSubmit}>
+                            <input type="text" placeholder="Judul pengumuman" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+                            <textarea placeholder="Isi pengumuman" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={4} required />
+                            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+                                <option value="info">Info</option>
+                                <option value="penting">Penting</option>
+                                <option value="umum">Umum</option>
+                            </select>
+                            <input type="text" placeholder="Penulis / Pengurus" value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} />
+                            <label className="checkbox-label">
+                                <input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} />
+                                Sematkan di halaman utama Komunitas
+                            </label>
+                            {errorMsg && <div className="ca-error">{errorMsg}</div>}
                             <div className="modal-buttons">
                                 <button type="button" onClick={() => setShowModal(false)}>Batal</button>
                                 <button type="submit"><Check size={16} /> Simpan</button>
@@ -266,82 +375,211 @@ const ArisanPanel = () => {
     );
 };
 
-// ========== TAKJIL PANEL ==========
-const TakjilPanel = () => {
-    const [schedule, setSchedule] = useState([]);
-    const [currentMonth, setCurrentMonth] = useState(new Date(2026, 2, 1));
+// ========== KERJA BAKTI PANEL ==========
+const KerjaBaktiPanel = () => {
+    const { kerjaBakti, addKerjaBakti, updateKerjaBakti, deleteKerjaBakti } = useCommunity();
     const [showModal, setShowModal] = useState(false);
-    const [selectedDate, setSelectedDate] = useState(null);
-    const [formData, setFormData] = useState({ donatur: '', menu: '' });
+    const [editingItem, setEditingItem] = useState(null);
+    const [form, setForm] = useState({
+        title: '',
+        description: '',
+        date: formatLocalDateISO(),
+        time: '07:00 WIB',
+        location: ''
+    });
+    const [errorMsg, setErrorMsg] = useState('');
 
-    useEffect(() => {
-        const data = getData(STORAGE_KEYS.TAKJIL, { schedule: [] });
-        setSchedule(data.schedule || []);
-    }, []);
-
-    const saveSchedule = (newSchedule) => {
-        setSchedule(newSchedule);
-        setData(STORAGE_KEYS.TAKJIL, { schedule: newSchedule });
-    };
-
-    const handleSave = (e) => {
-        e.preventDefault();
-        const updated = schedule.filter(s => s.date !== selectedDate);
-        if (formData.donatur) {
-            updated.push({ date: selectedDate, donatur: formData.donatur, menu: formData.menu, status: 'confirmed' });
-        }
-        saveSchedule(updated);
-        setShowModal(false);
-    };
-
-    const getDaysInMonth = () => {
-        const days = [];
-        const firstDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-        const lastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-        for (let i = 0; i < firstDay.getDay(); i++) days.push(null);
-        for (let d = 1; d <= lastDay.getDate(); d++) {
-            days.push(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), d));
-        }
-        return days;
-    };
-
-    const getScheduleFor = (date) => schedule.find(s => s.date === date.toISOString().split('T')[0]);
-
-    const openModal = (date) => {
-        setSelectedDate(date.toISOString().split('T')[0]);
-        const existing = getScheduleFor(date);
-        setFormData({ donatur: existing?.donatur || '', menu: existing?.menu || '' });
+    const openNew = () => {
+        setEditingItem(null);
+        setForm({ title: '', description: '', date: formatLocalDateISO(), time: '07:00 WIB', location: '' });
+        setErrorMsg('');
         setShowModal(true);
     };
 
+    const openEdit = (kb) => {
+        setEditingItem(kb);
+        setForm({ title: kb.title, description: kb.description || '', date: kb.date, time: kb.time || '07:00 WIB', location: kb.location || '' });
+        setErrorMsg('');
+        setShowModal(true);
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            setErrorMsg('');
+            if (editingItem) {
+                await updateKerjaBakti(editingItem.id, form);
+            } else {
+                await addKerjaBakti(form);
+            }
+            setShowModal(false);
+        } catch (err) {
+            setErrorMsg(err?.message || 'Gagal menyimpan jadwal kerja bakti.');
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('Hapus jadwal kerja bakti ini?')) return;
+        await deleteKerjaBakti(id);
+    };
+
     return (
-        <div className="takjil-panel">
-            <div className="calendar-nav">
-                <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}><ChevronLeft size={20} /></button>
-                <h3>{currentMonth.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h3>
-                <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}><ChevronRight size={20} /></button>
+        <div className="kerjabakti-panel">
+            <div className="panel-header">
+                <h3>Jadwal Kerja Bakti ({kerjaBakti.length})</h3>
+                <button type="button" className="btn-add" onClick={openNew}>
+                    <Plus size={16} /> Tambah Jadwal
+                </button>
             </div>
-            <div className="calendar-grid">
-                {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(d => <div key={d} className="day-header">{d}</div>)}
-                {getDaysInMonth().map((date, i) => {
-                    if (!date) return <div key={i} className="day-cell empty" />;
-                    const sch = getScheduleFor(date);
-                    return (
-                        <div key={i} className={`day-cell ${sch ? 'filled' : ''}`} onClick={() => openModal(date)}>
-                            <span className="date-num">{date.getDate()}</span>
-                            {sch && <span className="donatur-name">{sch.donatur}</span>}
+
+            {kerjaBakti.length === 0 ? (
+                <p className="ca-empty">Belum ada jadwal kerja bakti. Klik &quot;Tambah Jadwal&quot; untuk menjadwalkan.</p>
+            ) : (
+                <div className="members-list" style={{ maxHeight: 420 }}>
+                    {kerjaBakti.map((kb) => (
+                        <div key={kb.id} className="member-item" style={{ alignItems: 'flex-start' }}>
+                            <div className="member-info">
+                                <span className="name">
+                                    {kb.title}{' '}
+                                    <span className="won-badge" style={{ display: 'inline-flex', marginLeft: 6 }}>
+                                        {kb.status === 'completed' ? 'Selesai' : kb.status === 'cancelled' ? 'Batal' : 'Aktif'}
+                                    </span>
+                                </span>
+                                <span className="blok" style={{ marginTop: 2 }}>
+                                    {formatIndoDate(kb.date)} • {kb.time} • {kb.location} • {(kb.participants || []).length} peserta RSVP
+                                </span>
+                                {kb.description && <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 0' }}>{kb.description}</p>}
+                            </div>
+                            <div className="member-actions">
+                                {kb.status === 'upcoming' && (
+                                    <button type="button" title="Tandai Selesai" onClick={() => updateKerjaBakti(kb.id, { status: 'completed' })}>
+                                        <CheckCircle size={14} />
+                                    </button>
+                                )}
+                                <button type="button" onClick={() => openEdit(kb)} title="Edit"><Edit2 size={14} /></button>
+                                <button type="button" onClick={() => handleDelete(kb.id)} title="Hapus"><Trash2 size={14} /></button>
+                            </div>
                         </div>
-                    );
-                })}
-            </div>
+                    ))}
+                </div>
+            )}
 
             {showModal && (
                 <div className="panel-modal">
                     <div className="modal-box">
-                        <h4>Edit Donatur - {selectedDate}</h4>
-                        <form onSubmit={handleSave}>
-                            <input type="text" placeholder="Nama Donatur" value={formData.donatur} onChange={e => setFormData({ ...formData, donatur: e.target.value })} />
-                            <input type="text" placeholder="Menu Takjil" value={formData.menu} onChange={e => setFormData({ ...formData, menu: e.target.value })} />
+                        <h4>{editingItem ? 'Edit Kerja Bakti' : 'Tambah Jadwal Kerja Bakti'}</h4>
+                        <form onSubmit={handleSubmit}>
+                            <input type="text" placeholder="Judul kegiatan" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+                            <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+                            <input type="text" placeholder="Jam (cth: 07:00 WIB)" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} required />
+                            <input type="text" placeholder="Lokasi (cth: Jalan Utama Blok A & B)" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} required />
+                            <textarea placeholder="Catatan / alat yang dibawa" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                            {errorMsg && <div className="ca-error">{errorMsg}</div>}
+                            <div className="modal-buttons">
+                                <button type="button" onClick={() => setShowModal(false)}>Batal</button>
+                                <button type="submit"><Check size={16} /> Simpan</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+// ========== ARISAN PANEL ==========
+const ArisanPanel = () => {
+    const {
+        arisan, addArisanMember, updateArisanMember, removeArisanMember, resetArisan
+    } = useCommunity();
+    const [showModal, setShowModal] = useState(false);
+    const [editingMember, setEditingMember] = useState(null);
+    const [formData, setFormData] = useState({ name: '', blok: '', phone: '' });
+
+    const members = arisan.members || [];
+    const eligible = members.filter((m) => m.status !== 'inactive' && !m.hasWon);
+    const totalPot = (Number(arisan.amount) || 0) * members.length;
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (editingMember) {
+            await updateArisanMember(editingMember.id, formData);
+        } else {
+            await addArisanMember(formData);
+        }
+        setShowModal(false);
+        setEditingMember(null);
+        setFormData({ name: '', blok: '', phone: '' });
+    };
+
+    const handleRemove = async (id) => {
+        if (!window.confirm('Hapus anggota ini?')) return;
+        await removeArisanMember(id);
+    };
+
+    const handleReset = async () => {
+        if (!window.confirm('Reset semua status pemenang siklus ini?')) return;
+        await resetArisan();
+    };
+
+    return (
+        <div className="arisan-panel">
+            <div className="panel-stats">
+                <div className="stat emerald">
+                    <Users size={20} />
+                    <div><span className="value">{members.length}</span><span className="label">Anggota</span></div>
+                </div>
+                <div className="stat blue">
+                    <Gift size={20} />
+                    <div><span className="value">{formatRupiah(totalPot)}</span><span className="label">Total Pot</span></div>
+                </div>
+                <div className="stat gold">
+                    <Trophy size={20} />
+                    <div><span className="value">{eligible.length}</span><span className="label">Eligible</span></div>
+                </div>
+            </div>
+
+            <div className="section-header">
+                <h3>Daftar Anggota</h3>
+                <div style={{ display: 'flex', gap: 8 }}>
+                    <Link to="/komunitas/arisan/admin" className="ca-link-btn">
+                        <ExternalLink size={13} /> Buka Spin Wheel
+                    </Link>
+                    <button type="button" className="btn-reset" onClick={handleReset}>Reset Siklus</button>
+                    <button type="button" className="btn-add" onClick={() => { setEditingMember(null); setFormData({ name: '', blok: '', phone: '' }); setShowModal(true); }}>
+                        <Plus size={16} /> Tambah
+                    </button>
+                </div>
+            </div>
+
+            {members.length === 0 ? (
+                <p className="ca-empty">Belum ada anggota arisan.</p>
+            ) : (
+                <div className="members-list" style={{ maxHeight: 360 }}>
+                    {members.map((member) => (
+                        <div key={member.id} className={`member-item ${member.hasWon ? 'won' : ''}`}>
+                            <div className="member-info">
+                                <span className="name">{member.name}</span>
+                                <span className="blok">Blok {member.blok}{member.phone ? ` • ${member.phone}` : ''}</span>
+                            </div>
+                            {member.hasWon && <span className="won-badge"><Trophy size={12} /> Menang</span>}
+                            <div className="member-actions">
+                                <button type="button" onClick={() => { setEditingMember(member); setFormData({ name: member.name, blok: member.blok, phone: member.phone || '' }); setShowModal(true); }}><Edit2 size={14} /></button>
+                                <button type="button" onClick={() => handleRemove(member.id)}><Trash2 size={14} /></button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {showModal && (
+                <div className="panel-modal">
+                    <div className="modal-box">
+                        <h4>{editingMember ? 'Edit Anggota' : 'Tambah Anggota'}</h4>
+                        <form onSubmit={handleSubmit}>
+                            <input type="text" placeholder="Nama" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
+                            <input type="text" placeholder="Blok (A-12 / B-5)" value={formData.blok} onChange={(e) => setFormData({ ...formData, blok: e.target.value })} required />
+                            <input type="text" placeholder="No. HP (Opsional)" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
                             <div className="modal-buttons">
                                 <button type="button" onClick={() => setShowModal(false)}>Batal</button>
                                 <button type="submit"><Check size={16} /> Simpan</button>
@@ -356,108 +594,127 @@ const TakjilPanel = () => {
 
 // ========== PEDULI PANEL ==========
 const PeduliPanel = () => {
-    const [peduli, setPeduli] = useState({ cases: [], totalDonations: 0 });
+    const {
+        peduli, addPeduliCase, donateToPeduli, closePeduliCase,
+        updatePeduliCaseStatus, updatePeduliDonationStatus
+    } = useCommunity();
     const [showModal, setShowModal] = useState(false);
     const [showDonateModal, setShowDonateModal] = useState(false);
     const [selectedCase, setSelectedCase] = useState(null);
-    const [formData, setFormData] = useState({ title: '', beneficiary: '', targetAmount: '', description: '' });
+    const [formData, setFormData] = useState({ title: '', beneficiary: '', blok: '', targetAmount: '', description: '' });
     const [donation, setDonation] = useState({ donor: '', amount: '', anonymous: false });
 
-    useEffect(() => {
-        setPeduli(getData(STORAGE_KEYS.PEDULI, { cases: [], totalDonations: 0 }));
-    }, []);
+    const cases = peduli.cases || [];
+    const pendingCases = cases.filter((c) => c.status === 'pending');
+    const activeCases = cases.filter((c) => c.status === 'active');
+    const pendingDonations = cases.flatMap((c) =>
+        (c.donations || []).filter((d) => d.status === 'pending').map((d) => ({ ...d, caseTitle: c.title, caseId: c.id }))
+    );
 
-    const savePeduli = (data) => {
-        setPeduli(data);
-        setData(STORAGE_KEYS.PEDULI, data);
-    };
-
-    const handleAddCase = (e) => {
+    const handleAddCase = async (e) => {
         e.preventDefault();
-        const newCase = {
-            id: `case-${Date.now()}`,
-            ...formData,
-            targetAmount: parseInt(formData.targetAmount),
-            collectedAmount: 0,
-            status: 'active',
-            donations: [],
-            createdAt: new Date().toISOString()
-        };
-        savePeduli({ ...peduli, cases: [newCase, ...peduli.cases], totalCases: (peduli.totalCases || 0) + 1 });
-        setFormData({ title: '', beneficiary: '', targetAmount: '', description: '' });
+        await addPeduliCase({ ...formData, targetAmount: parseInt(formData.targetAmount, 10) }, { asAdmin: true });
+        setFormData({ title: '', beneficiary: '', blok: '', targetAmount: '', description: '' });
         setShowModal(false);
     };
 
-    const handleDonate = (e) => {
+    const handleDonate = async (e) => {
         e.preventDefault();
-        const newDonation = {
-            id: `d${Date.now()}`,
-            donor: donation.anonymous ? 'Hamba Allah' : donation.donor,
-            amount: parseInt(donation.amount),
-            date: new Date().toISOString()
-        };
-        const updatedCases = peduli.cases.map(c => {
-            if (c.id === selectedCase.id) {
-                const newCollected = c.collectedAmount + newDonation.amount;
-                return {
-                    ...c,
-                    collectedAmount: newCollected,
-                    donations: [...c.donations, newDonation],
-                    status: newCollected >= c.targetAmount ? 'completed' : 'active'
-                };
-            }
-            return c;
-        });
-        savePeduli({ ...peduli, cases: updatedCases, totalDonations: peduli.totalDonations + newDonation.amount });
+        await donateToPeduli(
+            selectedCase.id,
+            { donor: donation.anonymous ? 'Hamba Allah' : donation.donor, amount: parseInt(donation.amount, 10), anonymous: donation.anonymous },
+            { asAdmin: true }
+        );
         setDonation({ donor: '', amount: '', anonymous: false });
         setShowDonateModal(false);
     };
 
-    const handleClose = (caseId) => {
-        if (window.confirm('Tutup kasus ini?')) {
-            const updated = peduli.cases.map(c => c.id === caseId ? { ...c, status: 'closed' } : c);
-            savePeduli({ ...peduli, cases: updated });
-        }
-    };
-
-    const activeCases = peduli.cases?.filter(c => c.status === 'active') || [];
-
     return (
         <div className="peduli-panel">
             <div className="panel-header">
-                <h3>Kasus Bantuan ({activeCases.length} aktif)</h3>
-                <button className="btn-add" onClick={() => setShowModal(true)}><Plus size={16} /> Buat Kasus</button>
+                <h3>Program Peduli ({activeCases.length} aktif · {pendingCases.length + pendingDonations.length} pending)</h3>
+                <div style={{ display: 'flex', gap: 8 }}>
+                    <Link to="/komunitas/peduli/admin" className="ca-link-btn">
+                        <ExternalLink size={13} /> Layar Penuh
+                    </Link>
+                    <button type="button" className="btn-add" onClick={() => setShowModal(true)}>
+                        <Plus size={16} /> Buat Program
+                    </button>
+                </div>
             </div>
-            <div className="cases-list">
-                {activeCases.map(c => (
-                    <div key={c.id} className="case-card">
-                        <div className="case-info">
-                            <h4>{c.title}</h4>
-                            <span>{c.beneficiary}</span>
-                        </div>
-                        <div className="case-progress">
-                            <div className="progress-bar">
-                                <div className="fill" style={{ width: `${Math.min((c.collectedAmount / c.targetAmount) * 100, 100)}%` }} />
+
+            {pendingDonations.length > 0 && (
+                <div className="ca-pending-box">
+                    <h4>Donasi Menunggu Verifikasi ({pendingDonations.length})</h4>
+                    {pendingDonations.map((d) => (
+                        <div key={d.id} className="member-item">
+                            <div className="member-info">
+                                <span className="name">{d.anonymous ? 'Hamba Allah' : d.donor} — {formatRupiah(d.amount)}</span>
+                                <span className="blok">{d.caseTitle}</span>
                             </div>
-                            <span>{formatRupiah(c.collectedAmount)} / {formatRupiah(c.targetAmount)}</span>
+                            <div className="member-actions">
+                                <button type="button" title="Verifikasi" onClick={() => updatePeduliDonationStatus(d.caseId, d.id, 'verified')}><Check size={14} /></button>
+                                <button type="button" title="Tolak" onClick={() => updatePeduliDonationStatus(d.caseId, d.id, 'rejected')}><X size={14} /></button>
+                            </div>
                         </div>
-                        <div className="case-actions">
-                            <button onClick={() => { setSelectedCase(c); setShowDonateModal(true); }}><DollarSign size={14} /> Donasi</button>
-                            <button onClick={() => handleClose(c.id)}><Check size={14} /> Tutup</button>
+                    ))}
+                </div>
+            )}
+
+            {pendingCases.length > 0 && (
+                <div className="ca-pending-box">
+                    <h4>Usulan Program Menunggu Persetujuan ({pendingCases.length})</h4>
+                    {pendingCases.map((c) => (
+                        <div key={c.id} className="member-item">
+                            <div className="member-info">
+                                <span className="name">{c.title}</span>
+                                <span className="blok">{c.beneficiary} • Target {formatRupiah(c.targetAmount)}</span>
+                            </div>
+                            <div className="member-actions">
+                                <button type="button" title="Setujui" onClick={() => updatePeduliCaseStatus(c.id, 'active')}><Check size={14} /></button>
+                                <button type="button" title="Tolak" onClick={() => updatePeduliCaseStatus(c.id, 'rejected')}><X size={14} /></button>
+                            </div>
                         </div>
-                    </div>
-                ))}
-            </div>
+                    ))}
+                </div>
+            )}
+
+            {activeCases.length === 0 ? (
+                <p className="ca-empty">Belum ada program peduli aktif.</p>
+            ) : (
+                <div className="cases-list">
+                    {activeCases.map((c) => {
+                        const pct = c.targetAmount > 0 ? Math.min(((c.collectedAmount || 0) / c.targetAmount) * 100, 100) : 0;
+                        return (
+                            <div key={c.id} className="case-card">
+                                <div className="case-info">
+                                    <h4>{c.title}</h4>
+                                    <span>{c.beneficiary}{c.blok ? ` (Blok ${c.blok})` : ''}</span>
+                                </div>
+                                <div className="case-progress">
+                                    <div className="progress-bar"><div className="fill" style={{ width: `${pct}%` }} /></div>
+                                    <span>{formatRupiah(c.collectedAmount || 0)} / {formatRupiah(c.targetAmount)}</span>
+                                </div>
+                                <div className="case-actions">
+                                    <button type="button" onClick={() => { setSelectedCase(c); setShowDonateModal(true); }}><DollarSign size={14} /> Input Donasi</button>
+                                    <button type="button" onClick={() => closePeduliCase(c.id)}><Check size={14} /> Tutup</button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
 
             {showModal && (
                 <div className="panel-modal">
                     <div className="modal-box">
-                        <h4>Buat Kasus Baru</h4>
+                        <h4>Buat Program Peduli</h4>
                         <form onSubmit={handleAddCase}>
-                            <input type="text" placeholder="Judul Kasus" value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} required />
-                            <input type="text" placeholder="Penerima" value={formData.beneficiary} onChange={e => setFormData({ ...formData, beneficiary: e.target.value })} required />
-                            <input type="number" placeholder="Target Dana" value={formData.targetAmount} onChange={e => setFormData({ ...formData, targetAmount: e.target.value })} required />
-                            <textarea placeholder="Deskripsi" value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} />
+                            <input type="text" placeholder="Judul Program" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} required />
+                            <input type="text" placeholder="Penerima" value={formData.beneficiary} onChange={(e) => setFormData({ ...formData, beneficiary: e.target.value })} required />
+                            <input type="text" placeholder="Blok (A-12 / B-5)" value={formData.blok} onChange={(e) => setFormData({ ...formData, blok: e.target.value })} />
+                            <input type="number" min="1000" placeholder="Target Dana" value={formData.targetAmount} onChange={(e) => setFormData({ ...formData, targetAmount: e.target.value })} required />
+                            <textarea placeholder="Deskripsi" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
                             <div className="modal-buttons">
                                 <button type="button" onClick={() => setShowModal(false)}>Batal</button>
                                 <button type="submit"><Plus size={16} /> Buat</button>
@@ -470,17 +727,17 @@ const PeduliPanel = () => {
             {showDonateModal && (
                 <div className="panel-modal">
                     <div className="modal-box">
-                        <h4>Input Donasi - {selectedCase?.title}</h4>
+                        <h4>Input Donasi — {selectedCase?.title}</h4>
                         <form onSubmit={handleDonate}>
-                            <input type="text" placeholder="Nama Donatur" value={donation.donor} onChange={e => setDonation({ ...donation, donor: e.target.value })} disabled={donation.anonymous} />
+                            <input type="text" placeholder="Nama Donatur" value={donation.donor} onChange={(e) => setDonation({ ...donation, donor: e.target.value })} disabled={donation.anonymous} required={!donation.anonymous} />
                             <label className="checkbox-label">
-                                <input type="checkbox" checked={donation.anonymous} onChange={e => setDonation({ ...donation, anonymous: e.target.checked })} />
-                                Donasi Anonim
+                                <input type="checkbox" checked={donation.anonymous} onChange={(e) => setDonation({ ...donation, anonymous: e.target.checked })} />
+                                Donasi Anonim (Hamba Allah)
                             </label>
-                            <input type="number" placeholder="Jumlah Donasi" value={donation.amount} onChange={e => setDonation({ ...donation, amount: e.target.value })} required />
+                            <input type="number" min="1000" placeholder="Jumlah Donasi" value={donation.amount} onChange={(e) => setDonation({ ...donation, amount: e.target.value })} required />
                             <div className="modal-buttons">
                                 <button type="button" onClick={() => setShowDonateModal(false)}>Batal</button>
-                                <button type="submit"><Heart size={16} /> Catat</button>
+                                <button type="submit"><Heart size={16} /> Catat Terverifikasi</button>
                             </div>
                         </form>
                     </div>
@@ -499,18 +756,23 @@ const DirektoriPanel = () => {
     const [formData, setFormData] = useState({ name: '', blok: '', phone: '', role: 'Warga' });
 
     useEffect(() => {
-        setResidents(getData(STORAGE_KEYS.DIREKTORI, []));
+        try {
+            const raw = localStorage.getItem(STORAGE_KEYS.DIREKTORI);
+            setResidents(raw ? JSON.parse(raw) : []);
+        } catch {
+            setResidents([]);
+        }
     }, []);
 
     const saveResidents = (data) => {
         setResidents(data);
-        setData(STORAGE_KEYS.DIREKTORI, data);
+        localStorage.setItem(STORAGE_KEYS.DIREKTORI, JSON.stringify(data));
     };
 
     const handleSubmit = (e) => {
         e.preventDefault();
         if (editingResident) {
-            saveResidents(residents.map(r => r.id === editingResident.id ? { ...r, ...formData } : r));
+            saveResidents(residents.map((r) => (r.id === editingResident.id ? { ...r, ...formData } : r)));
         } else {
             saveResidents([...residents, { id: Date.now().toString(), ...formData }]);
         }
@@ -521,17 +783,11 @@ const DirektoriPanel = () => {
 
     const handleDelete = (id) => {
         if (window.confirm('Hapus warga ini?')) {
-            saveResidents(residents.filter(r => r.id !== id));
+            saveResidents(residents.filter((r) => r.id !== id));
         }
     };
 
-    const openEdit = (resident) => {
-        setEditingResident(resident);
-        setFormData({ ...resident });
-        setShowModal(true);
-    };
-
-    const filtered = residents.filter(r =>
+    const filtered = residents.filter((r) =>
         r.name.toLowerCase().includes(search.toLowerCase()) ||
         r.blok.toLowerCase().includes(search.toLowerCase())
     );
@@ -541,14 +797,14 @@ const DirektoriPanel = () => {
             <div className="panel-header">
                 <div className="search-box">
                     <Search size={16} />
-                    <input type="text" placeholder="Cari nama/blok..." value={search} onChange={e => setSearch(e.target.value)} />
+                    <input type="text" placeholder="Cari nama/blok..." value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
-                <button className="btn-add" onClick={() => { setEditingResident(null); setFormData({ name: '', blok: '', phone: '', role: 'Warga' }); setShowModal(true); }}>
+                <button type="button" className="btn-add" onClick={() => { setEditingResident(null); setFormData({ name: '', blok: '', phone: '', role: 'Warga' }); setShowModal(true); }}>
                     <Plus size={16} /> Tambah
                 </button>
             </div>
             <div className="residents-list">
-                {filtered.map(r => (
+                {filtered.map((r) => (
                     <div key={r.id} className="resident-item">
                         <div className="resident-avatar">{r.name.charAt(0)}</div>
                         <div className="resident-info">
@@ -556,8 +812,8 @@ const DirektoriPanel = () => {
                             <span className="details"><MapPin size={12} /> {r.blok} {r.phone && <> | <Phone size={12} /> {r.phone}</>}</span>
                         </div>
                         <div className="resident-actions">
-                            <button onClick={() => openEdit(r)}><Edit2 size={14} /></button>
-                            <button onClick={() => handleDelete(r.id)}><Trash2 size={14} /></button>
+                            <button type="button" onClick={() => { setEditingResident(r); setFormData({ ...r }); setShowModal(true); }}><Edit2 size={14} /></button>
+                            <button type="button" onClick={() => handleDelete(r.id)}><Trash2 size={14} /></button>
                         </div>
                     </div>
                 ))}
@@ -568,10 +824,10 @@ const DirektoriPanel = () => {
                     <div className="modal-box">
                         <h4>{editingResident ? 'Edit Warga' : 'Tambah Warga'}</h4>
                         <form onSubmit={handleSubmit}>
-                            <input type="text" placeholder="Nama" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} required />
-                            <input type="text" placeholder="Blok" value={formData.blok} onChange={e => setFormData({ ...formData, blok: e.target.value })} required />
-                            <input type="text" placeholder="No. HP" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
-                            <select value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
+                            <input type="text" placeholder="Nama" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
+                            <input type="text" placeholder="Blok" value={formData.blok} onChange={(e) => setFormData({ ...formData, blok: e.target.value })} required />
+                            <input type="text" placeholder="No. HP" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
+                            <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })}>
                                 <option value="Warga">Warga</option>
                                 <option value="Ketua RT">Ketua RT</option>
                                 <option value="Ketua RW">Ketua RW</option>
