@@ -238,6 +238,33 @@ const Dashboard = () => {
         );
     }, [filteredRows]);
 
+    // Cross-Year Trend Summary to balance left chart card height & add executive insight
+    const trendSummary = useMemo(() => {
+        const prevKey = String(compareYears[0]);
+        const currKey = String(compareYears[1]);
+        const prevTotal = charts.monthlyTrend.reduce((s, row) => s + Number(row[prevKey] || 0), 0);
+        const currTotal = charts.monthlyTrend.reduce((s, row) => s + Number(row[currKey] || 0), 0);
+        const diff = currTotal - prevTotal;
+        const growthPct = prevTotal > 0 ? Math.round((diff / prevTotal) * 1000) / 10 : null;
+
+        const peak = charts.monthlyTrend.reduce(
+            (best, row) => {
+                const val = Number(row[currKey] || 0) || Number(row[prevKey] || 0);
+                return val > best.val ? { month: row.month, val } : best;
+            },
+            { month: '-', val: 0 }
+        );
+
+        const yearlyTotals = (charts.yearlyByBlock || [])
+            .map((y) => ({
+                ...y,
+                total: Number(y.blokA || 0) + Number(y.blokB || 0)
+            }))
+            .filter((y) => y.total > 0 || ['2025', '2026', '2027'].includes(y.year));
+
+        return { prevKey, currKey, prevTotal, currTotal, diff, growthPct, peak, yearlyTotals };
+    }, [charts.monthlyTrend, charts.yearlyByBlock, compareYears]);
+
     // Units due within 5 days
     const dueSoonUnits = useMemo(() => {
         const currentDay = new Date().getDate();
@@ -661,8 +688,8 @@ const Dashboard = () => {
                             {blockFilter === 'all' ? 'Blok A & B' : blockFilter}
                         </span>
                     </div>
-                    <div className="chart-container" style={{ height: '320px', width: '100%' }}>
-                        <ResponsiveContainer width="100%" height="100%">
+                    <div className="chart-container dash-bar-wrap">
+                        <ResponsiveContainer width="100%" height={295}>
                             <BarChart data={charts.monthlyTrend} barGap={6}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.18)" />
                                 <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 12 }} axisLine={false} tickLine={false} />
@@ -673,11 +700,68 @@ const Dashboard = () => {
                                     tickFormatter={(v) => `${Math.round(v / 1000000)}jt`}
                                 />
                                 <Tooltip content={<ChartTooltip isCurrency />} cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }} />
-                                <Legend wrapperStyle={{ paddingTop: '12px', fontSize: '12px' }} />
+                                <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px' }} />
                                 <Bar dataKey={String(compareYears[0])} fill="#3b82f6" radius={[6, 6, 0, 0]} maxBarSize={24} />
                                 <Bar dataKey={String(compareYears[1])} fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={24} />
                             </BarChart>
                         </ResponsiveContainer>
+                    </div>
+
+                    <div className="chart-summary-footer">
+                        <div className="chart-kpi-strip">
+                            <div className="chart-kpi-item prev">
+                                <span>Total {trendSummary.prevKey}</span>
+                                <strong>{formatRupiah(trendSummary.prevTotal)}</strong>
+                            </div>
+                            <div className="chart-kpi-item curr">
+                                <span>Total {trendSummary.currKey}</span>
+                                <strong>{formatRupiah(trendSummary.currTotal)}</strong>
+                            </div>
+                            <div className="chart-kpi-item peak">
+                                <span>Puncak Bulanan ({trendSummary.peak.month})</span>
+                                <strong>
+                                    {trendSummary.peak.val > 0 ? formatRupiah(trendSummary.peak.val) : '-'}
+                                </strong>
+                            </div>
+                        </div>
+
+                        {trendSummary.yearlyTotals.length > 0 && (
+                            <div className="chart-yearly-section">
+                                <div className="chart-yearly-head">
+                                    <span>Akumulasi Lintas Tahun (klik tahun untuk filter)</span>
+                                    {trendSummary.growthPct !== null && (
+                                        <span className={`chart-growth-badge ${trendSummary.diff >= 0 ? 'up' : 'down'}`}>
+                                            {trendSummary.diff >= 0 ? '+' : ''}
+                                            {trendSummary.growthPct}% vs {trendSummary.prevKey}
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="chart-yearly-grid">
+                                    {trendSummary.yearlyTotals.map((yr) => {
+                                        const isActiveYr = yearFilter === yr.year;
+                                        return (
+                                            <button
+                                                key={yr.year}
+                                                type="button"
+                                                className={`chart-yearly-pill ${isActiveYr ? 'active' : ''}`}
+                                                onClick={() => setYearFilter(isActiveYr ? 'all' : yr.year)}
+                                            >
+                                                <div className="chart-yr-top">
+                                                    <span className="chart-yr-label">{yr.year}</span>
+                                                    <span className="chart-yr-status">
+                                                        {yr.total > 0 ? 'Aktif' : 'Belum'}
+                                                    </span>
+                                                </div>
+                                                <strong className="chart-yr-total">{formatRupiah(yr.total)}</strong>
+                                                <small className="chart-yr-blocks">
+                                                    A: {formatRupiah(yr.blokA)} · B: {formatRupiah(yr.blokB)}
+                                                </small>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 
