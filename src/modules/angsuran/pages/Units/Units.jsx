@@ -11,7 +11,7 @@ import {
     createAuditLog
 } from '../../utils/database';
 import { formatRupiah } from '../../utils/format';
-import { compareBlockNumber, buildMonitoringRecords } from '../../utils/monitoringHelpers';
+import { compareBlockNumber, buildMonitoringRecords, isSettledStatus } from '../../utils/monitoringHelpers';
 import { useAuth } from '../../contexts/AuthContext';
 import {
     Plus,
@@ -426,7 +426,7 @@ const Units = () => {
     };
 
     const getMonthStatusCls = (st = '') => {
-        if (st === 'Lunas') return 'ms-lunas';
+        if (isSettledStatus(st)) return 'ms-lunas';
         if (st === 'Kurang Bayar') return 'ms-kurang';
         if (st === 'Konfirmasi Ibu Devi') return 'ms-konf';
         if (st === 'No Respon' || st === 'Belum Bayar') return 'ms-warn';

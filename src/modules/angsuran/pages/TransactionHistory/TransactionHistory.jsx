@@ -29,7 +29,7 @@ const TransactionHistory = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterMonth, setFilterMonth] = useState('');
-    const [filterYear, setFilterYear] = useState(new Date().getFullYear());
+    const [filterYear, setFilterYear] = useState('all');
     const [filterStatus, setFilterStatus] = useState('all');
     const [selectedPayment, setSelectedPayment] = useState(null);
     const [showDetail, setShowDetail] = useState(false);
@@ -80,8 +80,8 @@ const TransactionHistory = () => {
             payment.residentName.toLowerCase().includes(searchTerm.toLowerCase());
 
         const paymentDate = new Date(payment.paymentDate);
-        const matchMonth = !filterMonth || paymentDate.getMonth() === parseInt(filterMonth);
-        const matchYear = paymentDate.getFullYear() === filterYear;
+        const matchMonth = !filterMonth || paymentDate.getMonth() === parseInt(filterMonth, 10);
+        const matchYear = filterYear === 'all' || paymentDate.getFullYear() === Number(filterYear);
         const matchStatus = filterStatus === 'all' || payment.status === filterStatus;
 
         return matchSearch && matchMonth && matchYear && matchStatus;
@@ -108,7 +108,7 @@ const TransactionHistory = () => {
         { value: '11', label: 'Desember' }
     ];
 
-    const years = [2026, 2027, 2028, 2029, 2030];
+    const years = [2025, 2026, 2027, 2028];
 
     return (
         <div className="transaction-history-page">
@@ -147,10 +147,11 @@ const TransactionHistory = () => {
 
                     <select
                         value={filterYear}
-                        onChange={(e) => setFilterYear(parseInt(e.target.value))}
+                        onChange={(e) => setFilterYear(e.target.value)}
                     >
+                        <option value="all">Semua Tahun</option>
                         {years.map(year => (
-                            <option key={year} value={year}>{year}</option>
+                            <option key={year} value={String(year)}>{year}</option>
                         ))}
                     </select>
 

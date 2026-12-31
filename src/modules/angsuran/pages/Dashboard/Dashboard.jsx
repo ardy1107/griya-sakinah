@@ -55,7 +55,8 @@ import {
     ArrowRight,
     RotateCcw,
     Layers,
-    ShieldCheck
+    ShieldCheck,
+    Map as MapIcon
 } from 'lucide-react';
 import './Dashboard.css';
 
@@ -416,28 +417,48 @@ const Dashboard = () => {
             icon: Activity,
             color: 'green',
             onClick: () => navigate('/angsuran/admin/monitoring'),
-            tooltip: 'Buka monitoring lintas tahun, cetak kwitansi dan invoice'
+            tooltip: 'Buka monitoring lintas tahun, cetak kwitansi dan invoice',
+            visible: true
+        },
+        {
+            label: 'Peta Blok Perumahan',
+            icon: MapIcon,
+            color: 'blue',
+            onClick: () => navigate('/angsuran/admin/map'),
+            tooltip: 'Lihat visualisasi denah & status pembayaran tiap rumah',
+            visible: true
+        },
+        {
+            label: 'Data Unit & Warga',
+            icon: Building2,
+            color: 'blue',
+            onClick: () => navigate('/angsuran/admin/units'),
+            tooltip: 'Lihat daftar unit, penghuni, dan histori per rumah',
+            visible: !isAdmin()
         },
         {
             label: 'Input Pembayaran',
             icon: CreditCard,
             color: 'blue',
             onClick: () => navigate('/angsuran/admin/payments'),
-            tooltip: 'Catat pembayaran baru dari penghuni'
+            tooltip: 'Catat pembayaran baru dari penghuni',
+            visible: isAdmin()
         },
         {
             label: 'Input Pengeluaran',
             icon: Wallet,
             color: 'orange',
             onClick: () => navigate('/angsuran/admin/expenses'),
-            tooltip: 'Catat pengeluaran operasional baru'
+            tooltip: 'Catat pengeluaran operasional baru',
+            visible: isAdmin()
         },
         {
             label: 'Laporan & Export',
             icon: FileText,
             color: 'green',
             onClick: () => navigate('/angsuran/admin/reports'),
-            tooltip: 'Unduh laporan PDF atau CSV bulanan'
+            tooltip: 'Unduh laporan PDF atau CSV bulanan',
+            visible: true
         }
     ];
 
@@ -714,7 +735,7 @@ const Dashboard = () => {
                 <h3>Aksi Cepat</h3>
                 <div className="quick-actions-grid">
                     {quickActions
-                        .filter((act) => isAdmin() || act.label !== 'Input Pembayaran')
+                        .filter((act) => act.visible)
                         .map((action, index) => (
                             <button
                                 key={index}

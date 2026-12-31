@@ -109,9 +109,9 @@
 }
 
 .summary-card.purple {
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(139, 92, 246, 0.05) 100%);
-    border-color: rgba(139, 92, 246, 0.3);
-    color: #a78bfa;
+    background: linear-gradient(135deg, rgba(217, 119, 6, 0.16) 0%, rgba(217, 119, 6, 0.05) 100%);
+    border-color: rgba(217, 119, 6, 0.35);
+    color: #fbbf24;
 }
 
 .summary-value {

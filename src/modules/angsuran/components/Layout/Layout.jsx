@@ -101,6 +101,13 @@ const Layout = () => {
             roles: ['admin', 'developer', 'superadmin']
         },
         {
+            path: '/angsuran/admin/map',
+            icon: Map,
+            label: 'Peta Blok',
+            tooltip: 'Visualisasi status pembayaran per blok & rumah secara interaktif',
+            roles: ['admin', 'developer', 'superadmin']
+        },
+        {
             path: '/angsuran/admin/monitoring',
             icon: Activity,
             label: 'Monitoring & Invoice',
@@ -108,18 +115,11 @@ const Layout = () => {
             roles: ['admin', 'developer', 'superadmin']
         },
         {
-            path: '/angsuran/admin/map',
-            icon: Map,
-            label: 'Peta Blok',
-            tooltip: 'Visualisasi status pembayaran per blok rumah',
-            roles: ['admin', 'superadmin']
-        },
-        {
             path: '/angsuran/admin/history',
             icon: CreditCard,
             label: 'Riwayat Transaksi',
             tooltip: 'Lihat detail semua pembayaran yang sudah masuk',
-            roles: ['admin', 'superadmin']
+            roles: ['admin', 'developer', 'superadmin']
         },
         {
             path: '/angsuran/admin/units',
@@ -168,7 +168,7 @@ const Layout = () => {
             icon: Phone,
             label: 'Kontak Warga',
             tooltip: 'Direktori kontak semua penghuni',
-            roles: ['admin', 'superadmin']
+            roles: ['admin', 'developer', 'superadmin']
         },
         {
             path: '/angsuran/admin/settings',
