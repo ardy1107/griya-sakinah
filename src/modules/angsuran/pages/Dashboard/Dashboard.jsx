@@ -12,6 +12,7 @@ import { formatRupiah, formatDate } from '../../utils/format';
 import {
     MONTHS_ID,
     MONTHS_SHORT,
+    parsePaymentPeriod,
     computeMonitoringAnalytics,
     getUnitBlockGroup,
     isSettledStatus
@@ -315,6 +316,41 @@ const Dashboard = () => {
 
         return { prevKey, currKey, prevTotal, currTotal, diff, growthPct, peak, yearlyTotals };
     }, [charts.monthlyTrend, charts.yearlyByBlock, compareYears]);
+
+    // Recent incoming payments matching active filters (for quick notebook sync)
+    const recentPayments = useMemo(() => {
+        const unitMap = new Map(units.map((u) => [u.id, u]));
+
+        return payments
+            .filter((p) => {
+                if (Number(p.amount || 0) <= 0) return false;
+                const unit = unitMap.get(p.unitId);
+                if (blockFilter !== 'all' && getUnitBlockGroup(unit?.blockNumber || '') !== blockFilter) {
+                    return false;
+                }
+                const period = parsePaymentPeriod(p);
+                if (yearFilter !== 'all' && String(period?.year) !== String(yearFilter)) {
+                    return false;
+                }
+                if (monthFilter !== 'all' && Number(period?.monthIndex) !== Number(monthFilter)) {
+                    return false;
+                }
+                return true;
+            })
+            .sort((a, b) => new Date(b.paymentDate || b.createdAt) - new Date(a.paymentDate || a.createdAt))
+            .slice(0, 12)
+            .map((p) => {
+                const unit = unitMap.get(p.unitId);
+                const period = parsePaymentPeriod(p);
+                return {
+                    ...p,
+                    blockNumber: unit?.blockNumber || '-',
+                    residentName: unit?.residentName || 'Penghuni',
+                    periodLabel: p.paymentMonthDisplay || (period ? `${MONTHS_SHORT[period.monthIndex]} ${period.year}` : '-'),
+                    displayDate: p.paymentDate || p.createdAt
+                };
+            });
+    }, [payments, units, yearFilter, monthFilter, blockFilter]);
 
     // Units due within 5 days
     const dueSoonUnits = useMemo(() => {
@@ -977,58 +1013,133 @@ const Dashboard = () => {
                 </div>
             </div>
 
-            {/* Aging Receivable Table */}
-            <div className="dashboard-card">
-                <div className="card-header">
-                    <h3>
-                        <AlertTriangle size={20} className="header-icon" aria-hidden="true" />
-                        Unit Perlu Perhatian / Tunggakan (&gt; 30 Hari Terakhir)
-                    </h3>
-                </div>
-
-                {agingData.length === 0 ? (
-                    <div className="empty-state">
-                        <Building2 size={48} aria-hidden="true" />
-                        <p>Tidak ada tunggakan saat ini</p>
-                        <span>Semua penghuni aktif membayar tepat waktu.</span>
+            {/* Bottom Ledger Table: Incoming Payments for Ibu Devi, Active Overdue for Admin */}
+            {!isAdmin() ? (
+                <div className="dashboard-card">
+                    <div className="card-header dash-card-head-between">
+                        <div>
+                            <h3>
+                                <CreditCard size={20} className="header-icon" aria-hidden="true" />
+                                Pembayaran Terbaru Masuk
+                            </h3>
+                            <span className="dash-card-sub">
+                                12 setoran terbaru ({periodTitle}) untuk dicocokkan dengan catatan Ibu Devi
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            className="action-button"
+                            onClick={() => navigate('/angsuran/admin/monitoring')}
+                        >
+                            <span>Cek Matriks 12 Bulan</span>
+                            <ArrowRight size={14} aria-hidden="true" />
+                        </button>
                     </div>
-                ) : (
-                    <div className="table-container">
-                        <table className="data-table hover-rows">
-                            <thead>
-                                <tr>
-                                    <th>Blok</th>
-                                    <th>Nama Penghuni</th>
-                                    <th>Terakhir Bayar</th>
-                                    <th>Durasi</th>
-                                    <th>Total Dibayar</th>
-                                    {isAdmin() && <th>Aksi</th>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {agingData.slice(0, 12).map((unit) => (
-                                    <tr
-                                        key={unit.id}
-                                        onClick={() => navigate(`/angsuran/admin/units/${unit.id}`)}
-                                        className="clickable-row"
-                                    >
-                                        <td>
-                                            <span className="block-badge">{unit.blockNumber}</span>
-                                        </td>
-                                        <td>{unit.residentName}</td>
-                                        <td>
-                                            <div className="date-cell">
-                                                <Calendar size={14} aria-hidden="true" />
-                                                {unit.lastPaymentDate ? formatDate(unit.lastPaymentDate) : 'Belum ada'}
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span className={`duration-badge ${unit.daysSincePayment > 60 ? 'critical' : 'warning'}`}>
-                                                {unit.daysSincePayment >= 999 ? 'Belum setor' : `${unit.daysSincePayment} hari`}
-                                            </span>
-                                        </td>
-                                        <td>{formatRupiah(unit.totalPaid)}</td>
-                                        {isAdmin() && (
+
+                    {recentPayments.length === 0 ? (
+                        <div className="empty-state">
+                            <CreditCard size={48} aria-hidden="true" />
+                            <p>Belum ada pembayaran tercatat pada filter ini</p>
+                            <span>Coba pilih "Semua Tahun" atau "Semua Bulan" untuk melihat riwayat setoran.</span>
+                        </div>
+                    ) : (
+                        <div className="table-container">
+                            <table className="data-table hover-rows">
+                                <thead>
+                                    <tr>
+                                        <th>Tgl Bayar</th>
+                                        <th>Blok</th>
+                                        <th>Nama Penghuni</th>
+                                        <th>Periode</th>
+                                        <th>Nominal</th>
+                                        <th>Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {recentPayments.map((p) => (
+                                        <tr
+                                            key={p.id}
+                                            onClick={() => navigate(`/angsuran/admin/units/${p.unitId}`)}
+                                            className="clickable-row"
+                                        >
+                                            <td>
+                                                <div className="date-cell">
+                                                    <Calendar size={14} aria-hidden="true" />
+                                                    {p.displayDate ? formatDate(p.displayDate) : '-'}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className="block-badge">{p.blockNumber}</span>
+                                            </td>
+                                            <td>{p.residentName}</td>
+                                            <td>{p.periodLabel}</td>
+                                            <td><strong>{formatRupiah(p.amount)}</strong></td>
+                                            <td>
+                                                {p.notes || (p.installmentNo ? `Angsuran ke-${p.installmentNo}` : p.category || 'Angsuran')}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <div className="dashboard-card">
+                    <div className="card-header dash-card-head-between">
+                        <div>
+                            <h3>
+                                <AlertTriangle size={20} className="header-icon" aria-hidden="true" />
+                                Unit Aktif Belum Setor (&gt; 30 Hari Terakhir)
+                            </h3>
+                            <span className="dash-card-sub">
+                                Khusus unit berstatus aktif dengan tagihan bulanan (unit lunas &amp; menunggu pelunasan dikecualikan)
+                            </span>
+                        </div>
+                    </div>
+
+                    {agingData.length === 0 ? (
+                        <div className="empty-state">
+                            <Building2 size={48} aria-hidden="true" />
+                            <p>Tidak ada tunggakan unit aktif saat ini</p>
+                            <span>Semua penghuni aktif sudah menyetor dalam 30 hari terakhir.</span>
+                        </div>
+                    ) : (
+                        <div className="table-container">
+                            <table className="data-table hover-rows">
+                                <thead>
+                                    <tr>
+                                        <th>Blok</th>
+                                        <th>Nama Penghuni</th>
+                                        <th>Terakhir Bayar</th>
+                                        <th>Durasi</th>
+                                        <th>Total Dibayar</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {agingData.slice(0, 12).map((unit) => (
+                                        <tr
+                                            key={unit.id}
+                                            onClick={() => navigate(`/angsuran/admin/units/${unit.id}`)}
+                                            className="clickable-row"
+                                        >
+                                            <td>
+                                                <span className="block-badge">{unit.blockNumber}</span>
+                                            </td>
+                                            <td>{unit.residentName}</td>
+                                            <td>
+                                                <div className="date-cell">
+                                                    <Calendar size={14} aria-hidden="true" />
+                                                    {unit.lastPaymentDate ? formatDate(unit.lastPaymentDate) : 'Belum ada'}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className={`duration-badge ${unit.daysSincePayment > 60 ? 'critical' : 'warning'}`}>
+                                                    {unit.daysSincePayment >= 999 ? 'Belum setor' : `${unit.daysSincePayment} hari`}
+                                                </span>
+                                            </td>
+                                            <td>{formatRupiah(unit.totalPaid)}</td>
                                             <td>
                                                 <button
                                                     type="button"
@@ -1043,14 +1154,14 @@ const Dashboard = () => {
                                                     <ExternalLink size={12} aria-hidden="true" />
                                                 </button>
                                             </td>
-                                        )}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Monthly Collection Detail Modal (Focused on Selected/Current Month) */}
             {showUnpaidModal && (

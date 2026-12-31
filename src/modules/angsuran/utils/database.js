@@ -422,12 +422,20 @@ export const getAgingReceivable = async () => {
     const overdueList = [];
 
     (units || []).forEach(unit => {
-        const unitPayments = (payments || []).filter(p => p.unit_id === unit.id);
-        const lastPayment = unitPayments.sort((a, b) =>
-            new Date(b.created_at) - new Date(a.created_at)
-        )[0];
+        // Only active paying units can become overdue; skip lunas/pending_lunas or Rp 0 bills
+        if (unit.status !== 'aktif' || Number(unit.monthly_payment || 0) <= 0) {
+            return;
+        }
 
-        const lastPaymentDate = lastPayment ? new Date(lastPayment.created_at) : null;
+        const unitPayments = (payments || []).filter(p => p.unit_id === unit.id);
+        const sortedPayments = [...unitPayments].sort((a, b) =>
+            new Date(b.payment_date || b.created_at) - new Date(a.payment_date || a.created_at)
+        );
+        const lastPayment = sortedPayments[0];
+
+        const lastPaymentDate = lastPayment
+            ? new Date(lastPayment.payment_date || lastPayment.created_at)
+            : null;
         const daysSincePayment = lastPaymentDate
             ? Math.floor((now - lastPaymentDate) / (1000 * 60 * 60 * 24))
             : 999;
