@@ -2937,3 +2937,191 @@
 [data-theme="light"] .chart-yr-total {
     color: #047857;
 }
+
+/* ==========================================
+   GROUPED ATTENTION MODAL (PER UNIT UI)
+   ========================================== */
+.unpaid-modal {
+    max-width: 660px;
+}
+
+.dash-modal-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 12px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.dash-modal-tab {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dash-modal-tab.active {
+    background: #065f46;
+    border-color: #10b981;
+    color: #ffffff;
+}
+
+.grouped-unit-item {
+    flex-direction: column !important;
+    gap: 10px !important;
+    align-items: stretch !important;
+}
+
+.grouped-unit-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.grouped-count-chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--text-secondary);
+}
+
+.grouped-month-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.grouped-month-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 8px;
+}
+
+.grouped-month-pill.red {
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+}
+
+.grouped-month-pill.amber {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: #fde68a;
+}
+
+.grouped-month-pill.more {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-muted);
+}
+
+.grouped-unit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.grouped-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.grouped-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.grouped-btn.wa {
+    background: rgba(37, 211, 102, 0.15);
+    border-color: rgba(37, 211, 102, 0.35);
+    color: #4ade80;
+}
+
+.grouped-btn.resolve {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #34d399;
+}
+
+.grouped-btn.detail {
+    margin-left: auto;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--text-primary);
+}
+
+[data-theme="light"] .dash-modal-tabs {
+    border-bottom-color: #e2e8f0;
+}
+
+[data-theme="light"] .dash-modal-tab {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
+[data-theme="light"] .dash-modal-tab.active {
+    background: #065f46;
+    border-color: #065f46;
+    color: #ffffff;
+}
+
+[data-theme="light"] .grouped-count-chip {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .grouped-month-pill.red {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+[data-theme="light"] .grouped-month-pill.amber {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #92400e;
+}
+
+[data-theme="light"] .grouped-unit-actions {
+    border-top-color: #e2e8f0;
+}
+
+[data-theme="light"] .grouped-btn.wa {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+}
+
+[data-theme="light"] .grouped-btn.resolve {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #047857;
+}
+
+[data-theme="light"] .grouped-btn.detail {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}

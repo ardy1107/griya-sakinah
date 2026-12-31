@@ -22,7 +22,8 @@ import {
     computeMonitoringAnalytics,
     buildMonitoringRecords,
     compareBlockNumber,
-    getUnitBlockGroup
+    getUnitBlockGroup,
+    isSettledStatus
 } from '../../utils/monitoringHelpers';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -61,6 +62,8 @@ import './PaymentMonitoring.css';
 
 const STATUS_SLUG = {
     Lunas: 'lunas',
+    'Lunas (Rapel)': 'lunas-rapel',
+    'Selesai / Disesuaikan': 'selesai',
     'Kurang Bayar': 'kurang-bayar',
     'Konfirmasi Ibu Devi': 'konfirmasi',
     'No Respon': 'no-respon',
@@ -259,7 +262,7 @@ const PaymentMonitoring = () => {
                     byMonth[mIdx].totalAmount += row.paidAmount;
                     grandTotal += row.paidAmount;
                 }
-                if (row.status === 'Lunas') {
+                if (isSettledStatus(row.status)) {
                     unitPaidMonths += 1;
                     byMonth[mIdx].paidCount += 1;
                     grandPaidCells += 1;
@@ -571,8 +574,10 @@ const PaymentMonitoring = () => {
                             onClick={() => setStatusFilter(statusFilter === 'No Respon' ? 'all' : 'No Respon')}
                         >
                             <span className="mon-kpi-label">Belum Bayar / No Respon</span>
-                            <strong className="mon-kpi-value">{kpis.noResponOrUnpaidCount}</strong>
-                            <span className="mon-kpi-hint">Perlu penagihan atau kirim invoice</span>
+                            <strong className="mon-kpi-value">{kpis.noResponOrUnpaidUnits || 0} Unit</strong>
+                            <span className="mon-kpi-hint">
+                                {kpis.noResponOrUnpaidCount} bulan belum tertutup rapel
+                            </span>
                         </button>
 
                         <button
@@ -581,8 +586,10 @@ const PaymentMonitoring = () => {
                             onClick={() => setStatusFilter(statusFilter === 'Konfirmasi Ibu Devi' ? 'all' : 'Konfirmasi Ibu Devi')}
                         >
                             <span className="mon-kpi-label">Konfirmasi &amp; Kurang Bayar</span>
-                            <strong className="mon-kpi-value">{kpis.confirmOrShortfallCount}</strong>
-                            <span className="mon-kpi-hint">Perlu verifikasi Ibu Devi</span>
+                            <strong className="mon-kpi-value">{kpis.confirmOrShortfallUnits || 0} Unit</strong>
+                            <span className="mon-kpi-hint">
+                                {kpis.confirmCount} konfirmasi · {kpis.shortfallCount} kurang bayar
+                            </span>
                         </button>
                     </section>
 
@@ -991,7 +998,7 @@ const PaymentMonitoring = () => {
                     <div className="status-legend">
                         <div className="legend-item">
                             <span className="legend-chip is-lunas">2,45jt</span>
-                            <span>Lunas (Nominal &amp; Ke-)</span>
+                            <span>Lunas / Tertutup Rapel</span>
                         </div>
                         <div className="legend-item">
                             <span className="legend-chip is-kurang">Kurang</span>
@@ -1043,25 +1050,33 @@ const PaymentMonitoring = () => {
                                                     const slug = STATUS_SLUG[st] || 'belum-mulai';
                                                     const cleanKe = formatCleanInstallment(cellRow?.installmentLabel);
                                                     const primaryText =
-                                                        st === 'Lunas' || st === 'Kurang Bayar'
+                                                        st === 'Lunas' || st === 'Kurang Bayar' || (st === 'Selesai / Disesuaikan' && cellRow?.paidAmount > 0)
                                                             ? formatCompactRp(cellRow?.paidAmount)
-                                                            : st === 'Konfirmasi Ibu Devi'
-                                                                ? 'Konf.'
-                                                                : st === 'No Respon'
-                                                                    ? 'No Resp'
-                                                                    : st === 'Belum Bayar'
-                                                                        ? 'Belum'
-                                                                        : st === 'Menunggu Pelunasan'
-                                                                            ? 'Pelunasan'
-                                                                            : '-';
+                                                            : st === 'Lunas (Rapel)'
+                                                                ? 'Rapel'
+                                                                : st === 'Selesai / Disesuaikan'
+                                                                    ? 'Sesuai'
+                                                                    : st === 'Konfirmasi Ibu Devi'
+                                                                        ? 'Konf.'
+                                                                        : st === 'No Respon'
+                                                                            ? 'No Resp'
+                                                                            : st === 'Belum Bayar'
+                                                                                ? 'Belum'
+                                                                                : st === 'Menunggu Pelunasan'
+                                                                                    ? 'Pelunasan'
+                                                                                    : '-';
                                                     const subText =
                                                         st === 'Lunas'
                                                             ? (cleanKe || 'Lunas')
-                                                            : st === 'Kurang Bayar'
-                                                                ? 'Kurang'
-                                                                : st === 'Konfirmasi Ibu Devi'
-                                                                    ? 'Ibu Devi'
-                                                                    : '';
+                                                            : st === 'Lunas (Rapel)'
+                                                                ? 'Tertutup'
+                                                                : st === 'Selesai / Disesuaikan'
+                                                                    ? 'Selesai'
+                                                                    : st === 'Kurang Bayar'
+                                                                        ? 'Kurang'
+                                                                        : st === 'Konfirmasi Ibu Devi'
+                                                                            ? 'Ibu Devi'
+                                                                            : '';
                                                     return (
                                                         <td key={mIdx} className="status-cell">
                                                             <button
@@ -1269,14 +1284,26 @@ const PaymentMonitoring = () => {
                                             <span>Cetak Kwitansi PDF</span>
                                         </button>
                                         {selectedRow.status === 'Kurang Bayar' && (
-                                            <button
-                                                type="button"
-                                                className="mon-act-btn is-invoice"
-                                                onClick={() => handlePrintInvoice(selectedRow)}
-                                            >
-                                                <FileText size={16} aria-hidden="true" />
-                                                <span>Cetak Invoice Kekurangan</span>
-                                            </button>
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    className="mon-act-btn is-invoice"
+                                                    onClick={() => handlePrintInvoice(selectedRow)}
+                                                >
+                                                    <FileText size={16} aria-hidden="true" />
+                                                    <span>Cetak Invoice Kekurangan</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="mon-save-status-btn"
+                                                    onClick={() => {
+                                                        handleQuickStatusChange(selectedRow, 'Selesai / Disesuaikan');
+                                                        setSelectedRow(null);
+                                                    }}
+                                                >
+                                                    Tandai Selesai / Disesuaikan
+                                                </button>
+                                            </>
                                         )}
                                         <Link
                                             to={`/angsuran/admin/units/${selectedRow.unitId}`}

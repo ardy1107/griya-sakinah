@@ -15,6 +15,8 @@ export const MONTHS_SHORT = [
 
 export const ALL_STATUS_FILTERS = [
     'Lunas',
+    'Lunas (Rapel)',
+    'Selesai / Disesuaikan',
     'Kurang Bayar',
     'Belum Bayar',
     'Konfirmasi Ibu Devi',
@@ -24,6 +26,7 @@ export const ALL_STATUS_FILTERS = [
 ];
 
 export const EDITABLE_FOLLOWUP_STATUSES = [
+    'Selesai / Disesuaikan',
     'Belum Bayar',
     'Konfirmasi Ibu Devi',
     'No Respon',
@@ -33,6 +36,8 @@ export const EDITABLE_FOLLOWUP_STATUSES = [
 
 export const STATUS_COLORS = {
     Lunas: '#10b981',
+    'Lunas (Rapel)': '#059669',
+    'Selesai / Disesuaikan': '#0d9488',
     'Kurang Bayar': '#f59e0b',
     'Konfirmasi Ibu Devi': '#0ea5e9',
     'No Respon': '#ef4444',
@@ -40,6 +45,9 @@ export const STATUS_COLORS = {
     'Menunggu Pelunasan': '#64748b',
     'Belum Mulai / Lainnya': '#94a3b8'
 };
+
+export const isSettledStatus = (status) =>
+    status === 'Lunas' || status === 'Lunas (Rapel)' || status === 'Selesai / Disesuaikan';
 
 /**
  * Derive Blok group ("Blok A", "Blok B", or "Lainnya") from blockNumber.
@@ -167,6 +175,82 @@ export const buildMonitoringRecords = ({
         statusIndex.set(key, s);
     });
 
+    // Smart Rapel Offset: detect surplus payments (e.g. rapel 2x+ in a later month)
+    // and match them against unpaid/no-respon months so developers don't chase already-rapelled months.
+    const rapelCoverageIndex = new Map();
+    const minScanYear = Math.min(2025, ...(years.length ? years : [2025]));
+    const maxScanYear = Math.max(nowYear, ...(years.length ? years : [nowYear]));
+    const currentMonthInt = nowYear * 12 + nowMonth;
+
+    units.forEach((unit) => {
+        const std = Number(unit.monthlyPayment || 0);
+        if (std <= 0 || unit.status === 'pending_lunas' || unit.status === 'lunas') return;
+
+        // Collect total paid per absolute month index across all years for this unit
+        const unitPaidByMonthInt = new Map();
+        for (let y = minScanYear; y <= maxScanYear + 1; y += 1) {
+            for (let m = 0; m < 12; m += 1) {
+                const txs = paymentIndex.get(`${unit.id}|${y}|${m}`);
+                if (txs && txs.length > 0) {
+                    const total = txs.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+                    unitPaidByMonthInt.set(y * 12 + m, total);
+                }
+            }
+        }
+
+        const surplusMonths = [];
+        const gapMonths = [];
+
+        for (let y = minScanYear; y <= maxScanYear; y += 1) {
+            for (let m = 0; m < 12; m += 1) {
+                const mInt = y * 12 + m;
+                const paid = unitPaidByMonthInt.get(mInt) || 0;
+                const manual = statusIndex.get(`${unit.id}|${y}|${m}`);
+
+                if (paid > std && paid - std >= std * 0.85) {
+                    surplusMonths.push({
+                        mInt,
+                        label: `${MONTHS_ID[m]} ${y}`,
+                        remaining: paid - std
+                    });
+                } else if (paid === 0 && mInt <= currentMonthInt) {
+                    const st = manual?.status;
+                    // Cover only open unpaid gaps ('Belum Bayar' or 'No Respon' or unset)
+                    if (!st || st === 'Belum Bayar' || st === 'No Respon') {
+                        gapMonths.push({ mInt, key: `${unit.id}|${y}|${m}` });
+                    }
+                }
+            }
+        }
+
+        if (surplusMonths.length === 0 || gapMonths.length === 0) return;
+
+        const coveredSet = new Set();
+        surplusMonths.forEach((src) => {
+            let rem = src.remaining;
+
+            // Priority 1: Cover nearest preceding missed months (rapel mundur)
+            for (let i = gapMonths.length - 1; i >= 0 && rem >= std * 0.85; i -= 1) {
+                const gap = gapMonths[i];
+                if (gap.mInt < src.mInt && !coveredSet.has(gap.key)) {
+                    coveredSet.add(gap.key);
+                    rapelCoverageIndex.set(gap.key, src.label);
+                    rem -= std;
+                }
+            }
+
+            // Priority 2: Cover upcoming empty months up to current month (rapel di muka)
+            for (let i = 0; i < gapMonths.length && rem >= std * 0.85; i += 1) {
+                const gap = gapMonths[i];
+                if (gap.mInt > src.mInt && !coveredSet.has(gap.key)) {
+                    coveredSet.add(gap.key);
+                    rapelCoverageIndex.set(gap.key, src.label);
+                    rem -= std;
+                }
+            }
+        });
+    });
+
     const sortedUnits = [...units].sort((a, b) =>
         compareBlockNumber(a.blockNumber, b.blockNumber)
     );
@@ -185,6 +269,7 @@ export const buildMonitoringRecords = ({
                 const unitPayments = paymentIndex.get(key) || [];
                 const addonTotal = addonIndex.get(key) || 0;
                 const manualStatus = statusIndex.get(key);
+                const rapelSourceLabel = rapelCoverageIndex.get(key) || null;
 
                 const standardAmount = Number(unit.monthlyPayment || 0);
                 const paidAmount = unitPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -194,13 +279,17 @@ export const buildMonitoringRecords = ({
                 const txId = `TRX-${year}-${String(monthIndex + 1).padStart(2, '0')}-${blockClean}`;
 
                 let derivedStatus;
-                if (paidAmount > 0) {
+                if (manualStatus?.status === 'Selesai / Disesuaikan') {
+                    derivedStatus = 'Selesai / Disesuaikan';
+                } else if (paidAmount > 0) {
                     const isExplicitShortfall = unitPayments.some((p) => p.status === 'kurang_bayar');
                     if (isExplicitShortfall || (standardAmount > 0 && paidAmount < standardAmount)) {
                         derivedStatus = 'Kurang Bayar';
                     } else {
                         derivedStatus = 'Lunas';
                     }
+                } else if (rapelSourceLabel) {
+                    derivedStatus = 'Lunas (Rapel)';
                 } else if (manualStatus?.status) {
                     derivedStatus = manualStatus.status;
                 } else if (unit.status === 'pending_lunas') {
@@ -233,6 +322,9 @@ export const buildMonitoringRecords = ({
 
                 const notes =
                     primaryPayment?.notes ||
+                    (derivedStatus === 'Lunas (Rapel)'
+                        ? `Tertutup rapel dari ${rapelSourceLabel}`
+                        : null) ||
                     manualStatus?.notes ||
                     (derivedStatus === 'Lunas' ? `Angsuran ${installmentLabel}` : derivedStatus);
 
@@ -309,15 +401,24 @@ export const computeMonitoringAnalytics = ({
 
     const filteredRows = scopedRows.filter(applyBlockStatusSearch);
 
-    // 4 KPI Cards
+    // 4 KPI Cards + Per-Unit Counts
     const totalIncome = filteredRows.reduce((sum, r) => sum + r.paidAmount, 0);
-    const lunasCount = filteredRows.filter((r) => r.status === 'Lunas').length;
-    const noResponOrUnpaidCount = filteredRows.filter(
+    const lunasRows = filteredRows.filter((r) => isSettledStatus(r.status));
+    const lunasCount = lunasRows.length;
+    const rapelCount = filteredRows.filter((r) => r.status === 'Lunas (Rapel)').length;
+    const resolvedCount = filteredRows.filter((r) => r.status === 'Selesai / Disesuaikan').length;
+
+    const noResponOrUnpaidRows = filteredRows.filter(
         (r) => r.status === 'No Respon' || r.status === 'Belum Bayar'
-    ).length;
-    const confirmOrShortfallCount = filteredRows.filter(
-        (r) => r.status === 'Konfirmasi Ibu Devi' || r.status === 'Kurang Bayar'
-    ).length;
+    );
+    const noResponOrUnpaidCount = noResponOrUnpaidRows.length;
+    const noResponOrUnpaidUnits = new Set(noResponOrUnpaidRows.map((r) => r.unitId)).size;
+
+    const confirmRows = filteredRows.filter((r) => r.status === 'Konfirmasi Ibu Devi');
+    const shortfallRows = filteredRows.filter((r) => r.status === 'Kurang Bayar');
+    const confirmOrShortfallRows = [...confirmRows, ...shortfallRows];
+    const confirmOrShortfallCount = confirmOrShortfallRows.length;
+    const confirmOrShortfallUnits = new Set(confirmOrShortfallRows.map((r) => r.unitId)).size;
 
     // Cross-Year Monthly Trend (compare baseYear vs prevYear across Jan..Des, respecting Block & Status filters)
     const targetYear = yearFilter === 'all' ? new Date().getFullYear() : Number(yearFilter);
@@ -408,8 +509,14 @@ export const computeMonitoringAnalytics = ({
         kpis: {
             totalIncome,
             lunasCount,
+            rapelCount,
+            resolvedCount,
             noResponOrUnpaidCount,
-            confirmOrShortfallCount
+            noResponOrUnpaidUnits,
+            confirmOrShortfallCount,
+            confirmOrShortfallUnits,
+            confirmCount: confirmRows.length,
+            shortfallCount: shortfallRows.length
         },
         charts: {
             monthlyTrend,

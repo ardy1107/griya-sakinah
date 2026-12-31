@@ -544,13 +544,17 @@
   font-family: inherit;
 }
 
-.is-lunas {
+.is-lunas,
+.is-lunas-rapel,
+.is-selesai {
   background: rgba(16, 185, 129, 0.15);
   color: #10b981;
   border-color: rgba(16, 185, 129, 0.35);
 }
 
-[data-theme="light"] .is-lunas {
+[data-theme="light"] .is-lunas,
+[data-theme="light"] .is-lunas-rapel,
+[data-theme="light"] .is-selesai {
   color: #065f46;
 }
 
@@ -1077,7 +1081,9 @@
   white-space: nowrap;
 }
 
-.matrix-cell-btn.is-lunas {
+.matrix-cell-btn.is-lunas,
+.matrix-cell-btn.is-lunas-rapel,
+.matrix-cell-btn.is-selesai {
   background: rgba(16, 185, 129, 0.16);
   border-color: rgba(16, 185, 129, 0.3);
   color: #34d399;
@@ -1108,7 +1114,9 @@
   color: var(--mon-muted);
 }
 
-[data-theme="light"] .matrix-cell-btn.is-lunas {
+[data-theme="light"] .matrix-cell-btn.is-lunas,
+[data-theme="light"] .matrix-cell-btn.is-lunas-rapel,
+[data-theme="light"] .matrix-cell-btn.is-selesai {
   background: #ecfdf5;
   border-color: #a7f3d0;
   color: #065f46;
