@@ -6,13 +6,14 @@ import {
     getUnits,
     getPayments,
     getExpenses,
-    getMonthlyStatuses,
-    upsertMonthlyStatus
+    getMonthlyStatuses
 } from '../../utils/database';
 import { formatRupiah, formatDate } from '../../utils/format';
 import {
     MONTHS_ID,
+    MONTHS_SHORT,
     computeMonitoringAnalytics,
+    getUnitBlockGroup,
     isSettledStatus
 } from '../../utils/monitoringHelpers';
 import {
@@ -30,8 +31,7 @@ import {
 } from 'recharts';
 import {
     generateWhatsAppLink,
-    getReminderMessage,
-    generateInvoice
+    getReminderMessage
 } from '../../utils/pdfGenerator';
 import {
     TrendingUp,
@@ -101,8 +101,7 @@ const Dashboard = () => {
 
     const [showWelcome, setShowWelcome] = useState(false);
     const [showUnpaidModal, setShowUnpaidModal] = useState(false);
-    const [modalFilterTab, setModalFilterTab] = useState('all'); // 'all' | 'unpaid' | 'confirm'
-    const [resolvingUnitId, setResolvingUnitId] = useState(null);
+    const [modalFilterTab, setModalFilterTab] = useState('unpaid'); // 'unpaid' | 'paid'
 
     const isIbuDevi = user?.role === 'developer' || /devi/i.test(user?.name || '');
     const welcomeDisplayName = isIbuDevi ? 'Devi Indah Suhartatik' : (user?.name || 'Ibu Devi');
@@ -181,6 +180,67 @@ const Dashboard = () => {
 
     const netBalance = kpis.totalIncome - filteredExpensesTotal;
 
+    // Clear Unit Status Composition (Opsi 1: 34 Unit -> Aktif / Menunggu Pelunasan / Lunas)
+    const unitStatusOverview = useMemo(() => {
+        const scoped = units.filter(
+            (u) => blockFilter === 'all' || getUnitBlockGroup(u.blockNumber) === blockFilter
+        );
+        const total = scoped.length;
+        const aktif = scoped.filter((u) => u.status === 'aktif').length;
+        const pelunasan = scoped.filter((u) => u.status === 'pending_lunas').length;
+        const lunas = scoped.filter((u) => u.status === 'lunas').length;
+
+        const items = [
+            { name: 'Aktif Cicilan', value: aktif, color: '#10b981' },
+            { name: 'Menunggu Pelunasan', value: pelunasan, color: '#f59e0b' },
+            { name: 'Sudah Lunas', value: lunas, color: '#0ea5e9' }
+        ]
+            .filter((item) => item.value > 0)
+            .map((item) => ({
+                ...item,
+                pct: total > 0 ? Math.round((item.value / total) * 1000) / 10 : 0
+            }));
+
+        return { total, aktif, pelunasan, lunas, items };
+    }, [units, blockFilter]);
+
+    // Focused Single-Month Collection Progress (current real month, or selected month/year)
+    const currentMonthStats = useMemo(() => {
+        const now = new Date();
+        const targetYear = yearFilter === 'all' ? now.getFullYear() : Number(yearFilter);
+        const targetMonth = monthFilter === 'all' ? now.getMonth() : Number(monthFilter);
+
+        const monthAnalytics = computeMonitoringAnalytics({
+            units,
+            payments,
+            monthlyStatuses,
+            yearFilter: String(targetYear),
+            monthFilter: String(targetMonth),
+            blockFilter,
+            statusFilter: 'all',
+            searchTerm: ''
+        });
+
+        const activeRows = monthAnalytics.filteredRows.filter((r) => r.unit?.status === 'aktif');
+        const paidRows = activeRows.filter((r) => isSettledStatus(r.status));
+        const unpaidRows = activeRows.filter((r) => !isSettledStatus(r.status));
+        const totalActive = activeRows.length;
+        const paidCount = paidRows.length;
+        const ratePct = totalActive > 0 ? Math.round((paidCount / totalActive) * 100) : 0;
+
+        return {
+            targetYear,
+            targetMonth,
+            labelShort: `${MONTHS_SHORT[targetMonth]} ${targetYear}`,
+            labelFull: `${MONTHS_ID[targetMonth]} ${targetYear}`,
+            totalActive,
+            paidCount,
+            ratePct,
+            paidRows,
+            unpaidRows
+        };
+    }, [units, payments, monthlyStatuses, yearFilter, monthFilter, blockFilter]);
+
     // Enhanced Block & Status Analytics for Executive Card
     const blockStatusInsights = useMemo(() => {
         const blokARows = filteredRows.filter((r) => r.blockGroup === 'Blok A');
@@ -195,17 +255,6 @@ const Dashboard = () => {
 
         const blokALunas = blokARows.filter((r) => isSettledStatus(r.status)).length;
         const blokBLunas = blokBRows.filter((r) => isSettledStatus(r.status)).length;
-
-        const totalStatusCount = charts.statusComposition.reduce((s, item) => s + item.value, 0);
-        const statusItems = charts.statusComposition.map((item) => ({
-            ...item,
-            pct: totalStatusCount > 0 ? Math.round((item.value / totalStatusCount) * 1000) / 10 : 0
-        }));
-
-        const lunasTotal = charts.statusComposition
-            .filter((s) => isSettledStatus(s.name))
-            .reduce((sum, s) => sum + s.value, 0);
-        const lunasRatePct = totalStatusCount > 0 ? Math.round((lunasTotal / totalStatusCount) * 100) : 0;
 
         return {
             blocks: [
@@ -230,87 +279,13 @@ const Dashboard = () => {
             ],
             combinedTotal,
             blokAPct,
-            blokBPct,
-            totalStatusCount,
-            lunasRatePct,
-            statusItems
+            blokBPct
         };
-    }, [filteredRows, charts.statusComposition]);
-
-    // Unpaid or attention-needed rows for modal + per-unit grouping
-    const unpaidRows = useMemo(() => {
-        return filteredRows.filter((r) =>
-            ['Belum Bayar', 'No Respon', 'Konfirmasi Ibu Devi', 'Kurang Bayar'].includes(r.status)
-        );
     }, [filteredRows]);
 
-    const groupedAttentionUnits = useMemo(() => {
-        const map = new Map();
-        unpaidRows.forEach((row) => {
-            if (modalFilterTab === 'unpaid' && !['Belum Bayar', 'No Respon'].includes(row.status)) {
-                return;
-            }
-            if (modalFilterTab === 'confirm' && !['Konfirmasi Ibu Devi', 'Kurang Bayar'].includes(row.status)) {
-                return;
-            }
-
-            const existing = map.get(row.unitId) || {
-                unitId: row.unitId,
-                unit: row.unit,
-                blockNumber: row.blockNumber,
-                residentName: row.residentName,
-                phone: row.phone,
-                rows: [],
-                totalShortfall: 0,
-                unpaidCount: 0,
-                confirmCount: 0,
-                shortfallCount: 0
-            };
-
-            existing.rows.push(row);
-            existing.totalShortfall += Number(row.shortfallAmount || row.standardAmount || 0);
-            if (['Belum Bayar', 'No Respon'].includes(row.status)) existing.unpaidCount += 1;
-            if (row.status === 'Konfirmasi Ibu Devi') existing.confirmCount += 1;
-            if (row.status === 'Kurang Bayar') existing.shortfallCount += 1;
-
-            map.set(row.unitId, existing);
-        });
-
-        return Array.from(map.values());
-    }, [unpaidRows, modalFilterTab]);
-
-    const openAttentionModal = (tab = 'all') => {
+    const openCollectionModal = (tab = 'unpaid') => {
         setModalFilterTab(tab);
         setShowUnpaidModal(true);
-    };
-
-    const handleResolveUnitConfirmRows = async (group) => {
-        const targetRows = group.rows.filter((r) =>
-            ['Konfirmasi Ibu Devi', 'Kurang Bayar'].includes(r.status)
-        );
-        if (targetRows.length === 0) return;
-
-        setResolvingUnitId(group.unitId);
-        try {
-            await Promise.all(
-                targetRows.map((row) =>
-                    upsertMonthlyStatus({
-                        unitId: row.unitId,
-                        year: row.year,
-                        month: row.monthIndex + 1,
-                        status: 'Selesai / Disesuaikan',
-                        notes: 'Diselesaikan oleh Ibu Devi',
-                        updatedBy: user?.name || 'Devi Indah Suhartatik'
-                    })
-                )
-            );
-            const statusRes = await getMonthlyStatuses();
-            setMonthlyStatuses(Array.isArray(statusRes?.rows) ? statusRes.rows : []);
-        } catch (err) {
-            console.error('Failed resolving unit statuses:', err);
-        } finally {
-            setResolvingUnitId(null);
-        }
     };
 
     // Cross-Year Trend Summary to balance left chart card height & add executive insight
@@ -399,7 +374,7 @@ const Dashboard = () => {
             icon: CreditCard,
             color: netBalance >= 0 ? 'blue' : 'red',
             change: `Pengeluaran: ${formatRupiah(filteredExpensesTotal)}`,
-            onClick: () => navigate('/angsuran/admin/expenses'),
+            onClick: () => navigate(isAdmin() ? '/angsuran/admin/expenses' : '/angsuran/admin/reports'),
             tooltip: 'Pemasukan dikurangi pengeluaran periode terpilih'
         },
         {
@@ -408,32 +383,30 @@ const Dashboard = () => {
             icon: CheckCircle,
             color: 'green',
             change: kpis.rapelCount > 0
-                ? `${blockStatusInsights.lunasRatePct}% pelunasan (${kpis.rapelCount} rapel)`
-                : `${blockStatusInsights.lunasRatePct}% tingkat pelunasan`,
+                ? `${kpis.rapelCount} bulan tertutup rapel otomatis`
+                : 'Pembayaran pokok tercatat lunas',
             onClick: () => navigate('/angsuran/admin/monitoring'),
-            tooltip: 'Jumlah pembayaran lunas termasuk tertutup rapel & selesai disesuaikan'
+            tooltip: 'Jumlah bulan lunas sesuai filter aktif'
         },
         {
-            label: 'Konfirmasi & Kurang Bayar',
-            value: `${kpis.confirmOrShortfallUnits || 0} Unit`,
-            icon: Clock,
-            color: 'orange',
-            change: kpis.confirmOrShortfallCount > 0
-                ? `${kpis.confirmCount} konf · ${kpis.shortfallCount} kurang (${kpis.confirmOrShortfallCount} bln)`
-                : 'Semua terkonfirmasi',
-            onClick: () => openAttentionModal('confirm'),
-            tooltip: 'Jumlah unit & bulan status Konfirmasi Ibu Devi atau Kurang Bayar'
+            label: 'Status Unit Perumahan',
+            value: `${unitStatusOverview.total} Unit`,
+            icon: Building2,
+            color: 'blue',
+            change: `${unitStatusOverview.aktif} Aktif · ${unitStatusOverview.pelunasan} Pelunasan · ${unitStatusOverview.lunas} Lunas`,
+            onClick: () => navigate('/angsuran/admin/units'),
+            tooltip: 'Klik untuk melihat daftar lengkap unit rumah'
         },
         {
-            label: 'Belum Bayar / No Respon',
-            value: `${kpis.noResponOrUnpaidUnits || 0} Unit`,
-            icon: AlertTriangle,
-            color: (kpis.noResponOrUnpaidUnits || 0) > 0 ? 'red' : 'green',
-            change: kpis.noResponOrUnpaidCount > 0
-                ? `${kpis.noResponOrUnpaidCount} bln belum tertutup rapel`
-                : 'Semua lancar / tertutup rapel',
-            onClick: () => openAttentionModal('unpaid'),
-            tooltip: 'Jumlah unit dengan bulan yang belum tertutup rapel atau perlu pengingat'
+            label: `Setoran ${currentMonthStats.labelShort}`,
+            value: `${currentMonthStats.paidCount} / ${currentMonthStats.totalActive} Unit`,
+            icon: Calendar,
+            color: currentMonthStats.unpaidRows.length === 0 ? 'green' : 'orange',
+            change: currentMonthStats.unpaidRows.length === 0
+                ? `100% unit aktif sudah setor (${currentMonthStats.labelShort})`
+                : `${currentMonthStats.unpaidRows.length} unit aktif belum setor · klik rincian`,
+            onClick: () => openCollectionModal('unpaid'),
+            tooltip: `Lihat rincian setoran bulan ${currentMonthStats.labelFull}`
         }
     ];
 
@@ -846,15 +819,15 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-                {/* Upgraded Executive Perbandingan Blok & Status Card */}
+                {/* Upgraded Executive Perbandingan Blok & Status Unit Card */}
                 <div className="dashboard-card block-status-card">
                     <div className="card-header dash-card-head-between">
                         <div>
-                            <h3>Perbandingan Blok &amp; Status</h3>
-                            <span className="dash-card-sub">Kontribusi blok &amp; komposisi pelunasan</span>
+                            <h3>Perbandingan Blok &amp; Status Unit</h3>
+                            <span className="dash-card-sub">Kontribusi pemasukan blok &amp; profil unit rumah</span>
                         </div>
                         <span className="dash-card-pill gold">
-                            {blockStatusInsights.totalStatusCount} Slot
+                            {unitStatusOverview.total} Unit
                         </span>
                     </div>
 
@@ -880,7 +853,7 @@ const Dashboard = () => {
                                         </div>
                                         <strong className="bs-block-amount">{formatRupiah(blk.total)}</strong>
                                         <span className="bs-block-meta">
-                                            {blk.lunasCount} lunas dari {blk.totalRows} catatan
+                                            {blk.lunasCount} transaksi lunas
                                         </span>
                                     </button>
                                 );
@@ -908,20 +881,20 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        {/* Status Composition: Donut + Structured Legend */}
+                        {/* Unit Status Composition: Donut + Structured Legend */}
                         <div className="bs-status-section">
                             <div className="bs-status-head">
-                                <span>Komposisi Status</span>
-                                <small>{blockStatusInsights.lunasRatePct}% Lunas</small>
+                                <span>Komposisi Status Unit</span>
+                                <small>{unitStatusOverview.aktif} Aktif Cicilan</small>
                             </div>
 
-                            {blockStatusInsights.statusItems.length > 0 ? (
+                            {unitStatusOverview.items.length > 0 ? (
                                 <div className="bs-status-layout">
                                     <div className="bs-donut-wrap">
                                         <ResponsiveContainer width="100%" height={170}>
                                             <PieChart>
                                                 <Pie
-                                                    data={blockStatusInsights.statusItems}
+                                                    data={unitStatusOverview.items}
                                                     dataKey="value"
                                                     nameKey="name"
                                                     cx="50%"
@@ -931,7 +904,7 @@ const Dashboard = () => {
                                                     paddingAngle={3}
                                                     stroke="none"
                                                 >
-                                                    {blockStatusInsights.statusItems.map((entry) => (
+                                                    {unitStatusOverview.items.map((entry) => (
                                                         <Cell key={entry.name} fill={entry.color} />
                                                     ))}
                                                 </Pie>
@@ -939,53 +912,42 @@ const Dashboard = () => {
                                             </PieChart>
                                         </ResponsiveContainer>
                                         <div className="bs-donut-center">
-                                            <strong>{blockStatusInsights.lunasRatePct}%</strong>
-                                            <span>Lunas</span>
+                                            <strong>{unitStatusOverview.total}</strong>
+                                            <span>Unit</span>
                                         </div>
                                     </div>
 
                                     <div className="bs-status-list">
-                                        {blockStatusInsights.statusItems.map((item) => {
-                                            const isAttention = ['Belum Bayar', 'No Respon', 'Konfirmasi Ibu Devi', 'Kurang Bayar'].includes(item.name);
-                                            return (
-                                                <button
-                                                    key={item.name}
-                                                    type="button"
-                                                    className={`bs-status-row ${isAttention ? 'attention' : ''}`}
-                                                    onClick={() => {
-                                                        if (['Belum Bayar', 'No Respon'].includes(item.name)) {
-                                                            openAttentionModal('unpaid');
-                                                        } else if (['Konfirmasi Ibu Devi', 'Kurang Bayar'].includes(item.name)) {
-                                                            openAttentionModal('confirm');
-                                                        } else {
-                                                            navigate('/angsuran/admin/monitoring');
-                                                        }
-                                                    }}
-                                                >
-                                                    <div className="bs-status-row-top">
-                                                        <span className="bs-status-label">
-                                                            <i style={{ backgroundColor: item.color }} />
-                                                            {item.name}
-                                                        </span>
-                                                        <span className="bs-status-count">
-                                                            <strong>{item.value}</strong> ({item.pct}%)
-                                                        </span>
-                                                    </div>
-                                                    <div className="bs-status-bar">
-                                                        <div
-                                                            style={{
-                                                                width: `${Math.max(4, item.pct)}%`,
-                                                                backgroundColor: item.color
-                                                            }}
-                                                        />
-                                                    </div>
-                                                </button>
-                                            );
-                                        })}
+                                        {unitStatusOverview.items.map((item) => (
+                                            <button
+                                                key={item.name}
+                                                type="button"
+                                                className="bs-status-row"
+                                                onClick={() => navigate('/angsuran/admin/units')}
+                                            >
+                                                <div className="bs-status-row-top">
+                                                    <span className="bs-status-label">
+                                                        <i style={{ backgroundColor: item.color }} />
+                                                        {item.name}
+                                                    </span>
+                                                    <span className="bs-status-count">
+                                                        <strong>{item.value}</strong> unit ({item.pct}%)
+                                                    </span>
+                                                </div>
+                                                <div className="bs-status-bar">
+                                                    <div
+                                                        style={{
+                                                            width: `${Math.max(6, item.pct)}%`,
+                                                            backgroundColor: item.color
+                                                        }}
+                                                    />
+                                                </div>
+                                            </button>
+                                        ))}
                                     </div>
                                 </div>
                             ) : (
-                                <div className="empty-state compact">Belum ada data pada filter ini.</div>
+                                <div className="empty-state compact">Belum ada data unit.</div>
                             )}
                         </div>
                     </div>
@@ -1065,17 +1027,17 @@ const Dashboard = () => {
                 )}
             </div>
 
-            {/* Unpaid / Confirmation Units Modal (Grouped per Unit) */}
+            {/* Monthly Collection Detail Modal (Focused on Selected/Current Month) */}
             {showUnpaidModal && (
                 <div className="modal-overlay" onClick={() => setShowUnpaidModal(false)}>
                     <div className="unpaid-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <div className="modal-title">
-                                <AlertTriangle size={24} className="warning-icon" aria-hidden="true" />
+                                <Calendar size={24} className="warning-icon" aria-hidden="true" />
                                 <div>
-                                    <h3>Perlu Tindak Lanjut ({periodTitle})</h3>
+                                    <h3>Rincian Setoran {currentMonthStats.labelFull}</h3>
                                     <p>
-                                        {groupedAttentionUnits.length} unit · dikelompokkan per rumah agar mudah dicek (rapel otomatis terhitung lunas)
+                                        {currentMonthStats.paidCount} dari {currentMonthStats.totalActive} unit aktif sudah setor ({currentMonthStats.ratePct}%)
                                     </p>
                                 </div>
                             </div>
@@ -1093,132 +1055,106 @@ const Dashboard = () => {
                             <button
                                 type="button"
                                 role="tab"
-                                aria-selected={modalFilterTab === 'all'}
-                                className={`dash-modal-tab ${modalFilterTab === 'all' ? 'active' : ''}`}
-                                onClick={() => setModalFilterTab('all')}
-                            >
-                                Semua ({unpaidRows.length} bln)
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
                                 aria-selected={modalFilterTab === 'unpaid'}
                                 className={`dash-modal-tab ${modalFilterTab === 'unpaid' ? 'active' : ''}`}
                                 onClick={() => setModalFilterTab('unpaid')}
                             >
-                                Belum Bayar / No Respon ({kpis.noResponOrUnpaidUnits || 0} unit)
+                                Belum Setor ({currentMonthStats.unpaidRows.length} unit)
                             </button>
                             <button
                                 type="button"
                                 role="tab"
-                                aria-selected={modalFilterTab === 'confirm'}
-                                className={`dash-modal-tab ${modalFilterTab === 'confirm' ? 'active' : ''}`}
-                                onClick={() => setModalFilterTab('confirm')}
+                                aria-selected={modalFilterTab === 'paid'}
+                                className={`dash-modal-tab ${modalFilterTab === 'paid' ? 'active' : ''}`}
+                                onClick={() => setModalFilterTab('paid')}
                             >
-                                Konfirmasi &amp; Kurang ({kpis.confirmOrShortfallUnits || 0} unit)
+                                Sudah Setor ({currentMonthStats.paidRows.length} unit)
                             </button>
                         </div>
 
                         <div className="modal-content">
-                            {groupedAttentionUnits.length === 0 ? (
-                                <div className="empty-state">
-                                    <div className="success-icon">✓</div>
-                                    <p>Tidak ada tunggakan atau konfirmasi pada tab ini.</p>
-                                    <span>Semua periode sudah lunas atau tertutup rapel.</span>
-                                </div>
-                            ) : (
-                                <div className="unpaid-list">
-                                    {groupedAttentionUnits.map((group) => {
-                                        const visibleMonths = group.rows.slice(0, 6);
-                                        const extraCount = group.rows.length - visibleMonths.length;
-                                        const hasConfirmOrShortfall = group.confirmCount + group.shortfallCount > 0;
-                                        const isResolving = resolvingUnitId === group.unitId;
+                            {(() => {
+                                const list = modalFilterTab === 'paid'
+                                    ? currentMonthStats.paidRows
+                                    : currentMonthStats.unpaidRows;
 
-                                        return (
-                                            <div
-                                                key={group.unitId}
-                                                className="unpaid-item grouped-unit-item"
-                                                onClick={() => {
-                                                    setShowUnpaidModal(false);
-                                                    navigate(`/angsuran/admin/units/${group.unitId}`);
-                                                }}
-                                            >
-                                                <div className="grouped-unit-top">
-                                                    <div className="unit-info">
-                                                        <div className="unit-blok">
-                                                            <MapPin size={15} aria-hidden="true" />
-                                                            <span>{group.blockNumber}</span>
-                                                            <small className="grouped-count-chip">
-                                                                {group.rows.length} bulan
-                                                            </small>
+                                if (list.length === 0) {
+                                    return (
+                                        <div className="empty-state">
+                                            <div className="success-icon">✓</div>
+                                            <p>
+                                                {modalFilterTab === 'paid'
+                                                    ? `Belum ada setoran masuk di ${currentMonthStats.labelFull}.`
+                                                    : `Semua unit aktif sudah setor untuk ${currentMonthStats.labelFull}!`}
+                                            </p>
+                                        </div>
+                                    );
+                                }
+
+                                return (
+                                    <div className="unpaid-list">
+                                        {list.map((row) => {
+                                            const isPaidTab = modalFilterTab === 'paid';
+                                            return (
+                                                <div
+                                                    key={row.id}
+                                                    className="unpaid-item grouped-unit-item"
+                                                    onClick={() => {
+                                                        setShowUnpaidModal(false);
+                                                        navigate(`/angsuran/admin/units/${row.unitId}`);
+                                                    }}
+                                                >
+                                                    <div className="grouped-unit-top">
+                                                        <div className="unit-info">
+                                                            <div className="unit-blok">
+                                                                <MapPin size={15} aria-hidden="true" />
+                                                                <span>{row.blockNumber}</span>
+                                                                <small className="grouped-count-chip">
+                                                                    {row.status}
+                                                                </small>
+                                                            </div>
+                                                            <div className="unit-resident">
+                                                                <User size={14} aria-hidden="true" />
+                                                                <span>{row.residentName}</span>
+                                                            </div>
                                                         </div>
-                                                        <div className="unit-resident">
-                                                            <User size={14} aria-hidden="true" />
-                                                            <span>{group.residentName}</span>
+
+                                                        <div className={`unit-amount ${isPaidTab ? 'text-success' : ''}`}>
+                                                            {isPaidTab
+                                                                ? (row.paidAmount > 0 ? formatRupiah(row.paidAmount) : 'Rapel')
+                                                                : formatRupiah(row.shortfallAmount || row.standardAmount)}
                                                         </div>
                                                     </div>
 
-                                                    <div className="unit-amount">
-                                                        {formatRupiah(group.totalShortfall)}
+                                                    <div className="grouped-unit-actions" onClick={(e) => e.stopPropagation()}>
+                                                        {!isPaidTab && row.phone && (
+                                                            <button
+                                                                type="button"
+                                                                className="grouped-btn wa"
+                                                                onClick={() => handleSendReminder(row.unit, row.shortfallAmount || row.standardAmount)}
+                                                            >
+                                                                <Phone size={13} aria-hidden="true" />
+                                                                <span>WA Ingatkan</span>
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            className="grouped-btn detail"
+                                                            onClick={() => {
+                                                                setShowUnpaidModal(false);
+                                                                navigate(`/angsuran/admin/units/${row.unitId}`);
+                                                            }}
+                                                        >
+                                                            <span>Detail Unit</span>
+                                                            <ExternalLink size={12} aria-hidden="true" />
+                                                        </button>
                                                     </div>
                                                 </div>
-
-                                                <div className="grouped-month-pills">
-                                                    {visibleMonths.map((r) => (
-                                                        <span
-                                                            key={r.id}
-                                                            className={`grouped-month-pill ${['Belum Bayar', 'No Respon'].includes(r.status) ? 'red' : 'amber'}`}
-                                                            title={`${r.monthName} ${r.year}: ${r.status}`}
-                                                        >
-                                                            {r.monthShort} {String(r.year).slice(-2)} · {r.status === 'Konfirmasi Ibu Devi' ? 'Konf.' : r.status}
-                                                        </span>
-                                                    ))}
-                                                    {extraCount > 0 && (
-                                                        <span className="grouped-month-pill more">
-                                                            +{extraCount} bulan lain
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                <div className="grouped-unit-actions" onClick={(e) => e.stopPropagation()}>
-                                                    {group.phone && (
-                                                        <button
-                                                            type="button"
-                                                            className="grouped-btn wa"
-                                                            onClick={() => handleSendReminder(group.unit, group.totalShortfall)}
-                                                        >
-                                                            <Phone size={13} aria-hidden="true" />
-                                                            <span>WA Ingatkan</span>
-                                                        </button>
-                                                    )}
-                                                    {hasConfirmOrShortfall && (
-                                                        <button
-                                                            type="button"
-                                                            className="grouped-btn resolve"
-                                                            disabled={isResolving}
-                                                            onClick={() => handleResolveUnitConfirmRows(group)}
-                                                        >
-                                                            <CheckCircle size={13} aria-hidden="true" />
-                                                            <span>{isResolving ? 'Menyimpan...' : 'Tandai Selesai'}</span>
-                                                        </button>
-                                                    )}
-                                                    <button
-                                                        type="button"
-                                                        className="grouped-btn detail"
-                                                        onClick={() => {
-                                                            setShowUnpaidModal(false);
-                                                            navigate(`/angsuran/admin/units/${group.unitId}`);
-                                                        }}
-                                                    >
-                                                        <span>Detail Unit</span>
-                                                        <ExternalLink size={12} aria-hidden="true" />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            )}
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })()}
                         </div>
 
                         <div className="modal-footer">
