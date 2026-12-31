@@ -148,6 +148,7 @@ export const AuthProvider = ({ children }) => {
     const logout = () => {
         sessionStorage.removeItem('griya_admin_session');
         sessionStorage.removeItem('portal_user');
+        sessionStorage.removeItem('welcomeShownThisLogin');
         setUser(null);
         window.location.href = '/admin';
     };

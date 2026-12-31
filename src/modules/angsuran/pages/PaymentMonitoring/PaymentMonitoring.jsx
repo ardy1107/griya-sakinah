@@ -108,8 +108,12 @@ const PaymentMonitoring = () => {
     const [showPelunasanInMatrix, setShowPelunasanInMatrix] = useState(false);
 
     // 4 Interactive Cross-Year Filters + Search
-    const [yearFilter, setYearFilter] = useState(String(now.getFullYear()));
-    const [monthFilter, setMonthFilter] = useState(String(now.getMonth()));
+    const [yearFilter, setYearFilter] = useState(() =>
+        user?.role === 'developer' ? 'all' : String(now.getFullYear())
+    );
+    const [monthFilter, setMonthFilter] = useState(() =>
+        user?.role === 'developer' ? 'all' : String(now.getMonth())
+    );
     const [blockFilter, setBlockFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');

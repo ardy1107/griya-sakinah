@@ -48,14 +48,42 @@ import {
     X,
     User,
     MapPin,
-    Activity
+    Activity,
+    Sparkles,
+    ArrowRight,
+    RotateCcw,
+    Layers,
+    ShieldCheck
 } from 'lucide-react';
 import './Dashboard.css';
+
+const ChartTooltip = ({ active, payload, label, isCurrency = true }) => {
+    if (!active || !payload || payload.length === 0) return null;
+
+    return (
+        <div className="dash-recharts-tooltip">
+            {label && <div className="dash-tooltip-label">{label}</div>}
+            <div className="dash-tooltip-items">
+                {payload.map((entry, idx) => (
+                    <div key={`${entry.name}-${idx}`} className="dash-tooltip-row">
+                        <span
+                            className="dash-tooltip-dot"
+                            style={{ backgroundColor: entry.color || entry.payload?.color || '#10b981' }}
+                        />
+                        <span className="dash-tooltip-name">{entry.name}</span>
+                        <strong className="dash-tooltip-val">
+                            {isCurrency ? formatRupiah(entry.value) : `${entry.value} slot`}
+                        </strong>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
 
 const Dashboard = () => {
     const { user, isAdmin } = useAuth();
     const navigate = useNavigate();
-    const now = new Date();
 
     const [units, setUnits] = useState([]);
     const [payments, setPayments] = useState([]);
@@ -64,24 +92,30 @@ const Dashboard = () => {
     const [agingData, setAgingData] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    // Cross-Year Dashboard Filters
-    const [yearFilter, setYearFilter] = useState(String(now.getFullYear()));
-    const [monthFilter, setMonthFilter] = useState(String(now.getMonth()));
+    // Default Cross-Year Filters: Semua Tahun · Semua Bulan · Semua Blok
+    const [yearFilter, setYearFilter] = useState('all');
+    const [monthFilter, setMonthFilter] = useState('all');
     const [blockFilter, setBlockFilter] = useState('all');
 
     const [showWelcome, setShowWelcome] = useState(false);
     const [showUnpaidModal, setShowUnpaidModal] = useState(false);
 
-    // Show welcome popup for developer (Ibu Devi) on fresh login
+    const isIbuDevi = user?.role === 'developer' || /devi/i.test(user?.name || '');
+    const welcomeDisplayName = isIbuDevi ? 'Devi Indah Suhartatik' : (user?.name || 'Ibu Devi');
+    const hasActiveFilter = yearFilter !== 'all' || monthFilter !== 'all' || blockFilter !== 'all';
+
+    // Show luxury welcome popup for Ibu Devi on fresh login
     useEffect(() => {
         if (user?.role === 'developer') {
             const welcomeShown = sessionStorage.getItem('welcomeShownThisLogin');
             if (!welcomeShown) {
                 setShowWelcome(true);
                 sessionStorage.setItem('welcomeShownThisLogin', 'true');
-                setTimeout(() => setShowWelcome(false), 3800);
+                const timer = setTimeout(() => setShowWelcome(false), 4800);
+                return () => clearTimeout(timer);
             }
         }
+        return undefined;
     }, [user]);
 
     const loadData = async () => {
@@ -143,6 +177,60 @@ const Dashboard = () => {
 
     const netBalance = kpis.totalIncome - filteredExpensesTotal;
 
+    // Enhanced Block & Status Analytics for Executive Card
+    const blockStatusInsights = useMemo(() => {
+        const blokARows = filteredRows.filter((r) => r.blockGroup === 'Blok A');
+        const blokBRows = filteredRows.filter((r) => r.blockGroup === 'Blok B');
+
+        const blokATotal = blokARows.reduce((sum, r) => sum + r.paidAmount, 0);
+        const blokBTotal = blokBRows.reduce((sum, r) => sum + r.paidAmount, 0);
+        const combinedTotal = blokATotal + blokBTotal;
+
+        const blokAPct = combinedTotal > 0 ? Math.round((blokATotal / combinedTotal) * 1000) / 10 : 0;
+        const blokBPct = combinedTotal > 0 ? Math.round((100 - blokAPct) * 10) / 10 : 0;
+
+        const blokALunas = blokARows.filter((r) => r.status === 'Lunas').length;
+        const blokBLunas = blokBRows.filter((r) => r.status === 'Lunas').length;
+
+        const totalStatusCount = charts.statusComposition.reduce((s, item) => s + item.value, 0);
+        const statusItems = charts.statusComposition.map((item) => ({
+            ...item,
+            pct: totalStatusCount > 0 ? Math.round((item.value / totalStatusCount) * 1000) / 10 : 0
+        }));
+
+        const lunasTotal = charts.statusComposition.find((s) => s.name === 'Lunas')?.value || 0;
+        const lunasRatePct = totalStatusCount > 0 ? Math.round((lunasTotal / totalStatusCount) * 100) : 0;
+
+        return {
+            blocks: [
+                {
+                    key: 'Blok A',
+                    name: 'Blok A',
+                    variant: 'emerald',
+                    total: blokATotal,
+                    pct: blokAPct,
+                    lunasCount: blokALunas,
+                    totalRows: blokARows.length
+                },
+                {
+                    key: 'Blok B',
+                    name: 'Blok B',
+                    variant: 'blue',
+                    total: blokBTotal,
+                    pct: blokBPct,
+                    lunasCount: blokBLunas,
+                    totalRows: blokBRows.length
+                }
+            ],
+            combinedTotal,
+            blokAPct,
+            blokBPct,
+            totalStatusCount,
+            lunasRatePct,
+            statusItems
+        };
+    }, [filteredRows, charts.statusComposition]);
+
     // Unpaid or attention-needed rows for modal
     const unpaidRows = useMemo(() => {
         return filteredRows.filter((r) =>
@@ -150,9 +238,9 @@ const Dashboard = () => {
         );
     }, [filteredRows]);
 
-    // Units due within 5 days (only relevant when viewing current month/year)
+    // Units due within 5 days
     const dueSoonUnits = useMemo(() => {
-        const currentDay = now.getDate();
+        const currentDay = new Date().getDate();
         return units
             .filter((unit) => {
                 if (unit.status !== 'aktif' || Number(unit.monthlyPayment || 0) === 0) return false;
@@ -163,7 +251,7 @@ const Dashboard = () => {
                 ...unit,
                 daysUntilDue: Number(unit.dueDay || 10) - currentDay
             }));
-    }, [units, now]);
+    }, [units]);
 
     const handleSendReminder = (unit, amount) => {
         const message = getReminderMessage(unit, amount || unit.monthlyPayment);
@@ -183,18 +271,26 @@ const Dashboard = () => {
         return `${days} hari lagi`;
     };
 
-    const periodTitle = `${yearFilter === 'all' ? 'Semua Tahun' : yearFilter} · ${monthFilter === 'all' ? 'Semua Bulan' : MONTHS_ID[Number(monthFilter)]}${blockFilter === 'all' ? '' : ` · ${blockFilter}`}`;
+    const resetFilters = () => {
+        setYearFilter('all');
+        setMonthFilter('all');
+        setBlockFilter('all');
+    };
 
-    const statCards = [
-        {
-            label: 'Total Pemasukan',
-            value: formatRupiah(kpis.totalIncome),
-            icon: TrendingUp,
-            color: 'green',
-            change: periodTitle,
-            onClick: () => navigate('/angsuran/admin/monitoring'),
-            tooltip: 'Total pembayaran angsuran sesuai filter aktif'
-        },
+    const periodTitle = `${yearFilter === 'all' ? 'Semua Tahun' : yearFilter} · ${monthFilter === 'all' ? 'Semua Bulan' : MONTHS_ID[Number(monthFilter)]}${blockFilter === 'all' ? ' · Semua Blok' : ` · ${blockFilter}`}`;
+
+    const heroStatCard = {
+        label: 'Total Pemasukan',
+        value: formatRupiah(kpis.totalIncome),
+        icon: TrendingUp,
+        color: 'green',
+        change: periodTitle,
+        meta: `${kpis.lunasCount} transaksi lunas tercatat`,
+        onClick: () => navigate('/angsuran/admin/monitoring'),
+        tooltip: 'Total pembayaran angsuran sesuai filter aktif'
+    };
+
+    const secondaryStatCards = [
         {
             label: 'Saldo Bersih',
             value: formatRupiah(netBalance),
@@ -209,7 +305,7 @@ const Dashboard = () => {
             value: `${kpis.lunasCount}`,
             icon: CheckCircle,
             color: 'green',
-            change: 'Klik untuk detail monitoring',
+            change: `${blockStatusInsights.lunasRatePct}% tingkat pelunasan`,
             onClick: () => navigate('/angsuran/admin/monitoring'),
             tooltip: 'Jumlah pembayaran lunas pada filter aktif'
         },
@@ -266,24 +362,88 @@ const Dashboard = () => {
 
     return (
         <div className="dashboard">
-            {/* Welcome Popup for Ibu Devi */}
+            {/* Luxury Executive Welcome Popup for Devi Indah Suhartatik */}
             {showWelcome && (
-                <div className="welcome-overlay" onClick={() => setShowWelcome(false)}>
-                    <div className="welcome-popup">
-                        <h2>Selamat Datang</h2>
-                        <p className="welcome-name">{user?.name || 'Ibu Devi'}</p>
-                        <p className="welcome-subtitle">Dashboard Monitoring Angsuran Griya Sakinah</p>
-                        <div className="welcome-progress">
+                <div
+                    className="welcome-overlay"
+                    onClick={() => setShowWelcome(false)}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Sambutan Selamat Datang"
+                >
+                    <div className="welcome-popup" onClick={(e) => e.stopPropagation()}>
+                        <button
+                            type="button"
+                            className="welcome-close-btn"
+                            onClick={() => setShowWelcome(false)}
+                            aria-label="Tutup sambutan"
+                        >
+                            <X size={18} />
+                        </button>
+
+                        <div className="welcome-crest">
+                            <span className="welcome-monogram">DS</span>
+                        </div>
+
+                        <div className="welcome-kicker">
+                            <Sparkles size={13} aria-hidden="true" />
+                            <span>EXECUTIVE DEVELOPER · GRIYA SAKINAH</span>
+                        </div>
+
+                        <h2>Selamat Datang Kembali</h2>
+                        <p className="welcome-name">{welcomeDisplayName}</p>
+                        <p className="welcome-subtitle">
+                            Dashboard Monitoring Angsuran Lintas Tahun 2025 – 2027+
+                        </p>
+
+                        <div className="welcome-divider" aria-hidden="true">
+                            <span />
+                            <i />
+                            <span />
+                        </div>
+
+                        <div className="welcome-snapshot-grid">
+                            <div className="welcome-snapshot-item">
+                                <span>Total Pemasukan</span>
+                                <strong>{loading ? 'Memuat...' : formatRupiah(kpis.totalIncome)}</strong>
+                            </div>
+                            <div className="welcome-snapshot-item">
+                                <span>Transaksi Lunas</span>
+                                <strong>{loading ? '...' : `${kpis.lunasCount} Unit/Bln`}</strong>
+                            </div>
+                            <div className="welcome-snapshot-item">
+                                <span>Cakupan Data</span>
+                                <strong>Semua Tahun &amp; Blok</strong>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="welcome-enter-btn"
+                            onClick={() => setShowWelcome(false)}
+                        >
+                            <span>Masuk ke Dashboard</span>
+                            <ArrowRight size={17} aria-hidden="true" />
+                        </button>
+
+                        <div className="welcome-progress" aria-hidden="true">
                             <div className="progress-bar" />
                         </div>
                     </div>
                 </div>
             )}
 
+            {/* Executive Page Hero Header */}
             <div className="page-header dash-top-header">
-                <div>
+                <div className="dash-title-wrap">
+                    <div className="dash-eyebrow">
+                        <ShieldCheck size={14} aria-hidden="true" />
+                        <span>PORTAL EKSEKUTIF ANGSURAN · {periodTitle}</span>
+                    </div>
                     <h1>Dashboard Angsuran</h1>
-                    <p>Selamat datang, {user?.name || 'Pengurus'}. Ringkasan pembayaran lintas tahun 2025 sampai 2027+.</p>
+                    <p>
+                        Selamat datang, <strong>{user?.name || 'Pengurus'}</strong>. Ringkasan pembayaran lintas tahun 2025 sampai 2027+.
+                    </p>
                 </div>
 
                 <div className="dash-header-controls">
@@ -307,51 +467,79 @@ const Dashboard = () => {
                 </div>
             </div>
 
-            {/* Cross-Year Interactive Filter Bar */}
-            <div className="dash-filter-bar" role="region" aria-label="Filter Dashboard">
-                <div className="dash-filter-group">
-                    <label htmlFor="dash-year">Tahun</label>
-                    <select
-                        id="dash-year"
-                        value={yearFilter}
-                        onChange={(e) => setYearFilter(e.target.value)}
-                    >
-                        <option value="all">Semua Tahun</option>
-                        {availableYears.map((yr) => (
-                            <option key={yr} value={String(yr)}>
-                                {yr}
-                            </option>
-                        ))}
-                    </select>
+            {/* Cross-Year Interactive Filter Ribbon */}
+            <div className="dash-filter-card" role="region" aria-label="Filter Dashboard">
+                <div className="dash-filter-head">
+                    <div className="dash-filter-title">
+                        <Layers size={16} aria-hidden="true" />
+                        <span>Filter Periode &amp; Blok</span>
+                    </div>
+                    {hasActiveFilter && (
+                        <button
+                            type="button"
+                            className="dash-reset-btn"
+                            onClick={resetFilters}
+                        >
+                            <RotateCcw size={13} aria-hidden="true" />
+                            <span>Reset ke Semua</span>
+                        </button>
+                    )}
                 </div>
 
-                <div className="dash-filter-group">
-                    <label htmlFor="dash-month">Bulan</label>
-                    <select
-                        id="dash-month"
-                        value={monthFilter}
-                        onChange={(e) => setMonthFilter(e.target.value)}
-                    >
-                        <option value="all">Semua Bulan</option>
-                        {MONTHS_ID.map((m, idx) => (
-                            <option key={m} value={String(idx)}>
-                                {m}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+                <div className="dash-filter-bar">
+                    <div className="dash-filter-group">
+                        <label htmlFor="dash-year">
+                            <Calendar size={13} aria-hidden="true" />
+                            <span>Tahun</span>
+                        </label>
+                        <select
+                            id="dash-year"
+                            value={yearFilter}
+                            onChange={(e) => setYearFilter(e.target.value)}
+                        >
+                            <option value="all">Semua Tahun</option>
+                            {availableYears.map((yr) => (
+                                <option key={yr} value={String(yr)}>
+                                    {yr}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
 
-                <div className="dash-filter-group">
-                    <label htmlFor="dash-block">Blok</label>
-                    <select
-                        id="dash-block"
-                        value={blockFilter}
-                        onChange={(e) => setBlockFilter(e.target.value)}
-                    >
-                        <option value="all">Semua Blok</option>
-                        <option value="Blok A">Blok A</option>
-                        <option value="Blok B">Blok B</option>
-                    </select>
+                    <div className="dash-filter-group">
+                        <label htmlFor="dash-month">
+                            <Clock size={13} aria-hidden="true" />
+                            <span>Bulan</span>
+                        </label>
+                        <select
+                            id="dash-month"
+                            value={monthFilter}
+                            onChange={(e) => setMonthFilter(e.target.value)}
+                        >
+                            <option value="all">Semua Bulan</option>
+                            {MONTHS_ID.map((m, idx) => (
+                                <option key={m} value={String(idx)}>
+                                    {m}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="dash-filter-group">
+                        <label htmlFor="dash-block">
+                            <Building2 size={13} aria-hidden="true" />
+                            <span>Blok</span>
+                        </label>
+                        <select
+                            id="dash-block"
+                            value={blockFilter}
+                            onChange={(e) => setBlockFilter(e.target.value)}
+                        >
+                            <option value="all">Semua Blok</option>
+                            <option value="Blok A">Blok A</option>
+                            <option value="Blok B">Blok B</option>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -392,27 +580,52 @@ const Dashboard = () => {
                 </div>
             )}
 
-            {/* Stat Cards */}
-            <div className="stat-cards">
-                {statCards.map((stat, index) => (
-                    <div
-                        key={index}
-                        className={`stat-card ${stat.color} clickable`}
-                        onClick={stat.onClick}
-                        title={stat.tooltip}
-                    >
+            {/* Executive KPI Section (Focal Anchor + 4 Support Cards) */}
+            <div className="kpi-executive-layout">
+                <div
+                    className="stat-card green kpi-hero-card clickable"
+                    onClick={heroStatCard.onClick}
+                    title={heroStatCard.tooltip}
+                >
+                    <div className="kpi-hero-top">
                         <div className="stat-icon">
-                            <stat.icon size={24} aria-hidden="true" />
+                            <heroStatCard.icon size={26} aria-hidden="true" />
                         </div>
-                        <div className="stat-content">
-                            <span className="stat-label">{stat.label}</span>
-                            <span className="stat-value">{stat.value}</span>
-                            {stat.change && (
-                                <span className={`stat-change ${stat.color}`}>{stat.change}</span>
-                            )}
+                        <span className="kpi-hero-chip">{heroStatCard.meta}</span>
+                    </div>
+                    <div className="stat-content">
+                        <span className="stat-label">{heroStatCard.label}</span>
+                        <span className="stat-value">{heroStatCard.value}</span>
+                        <div className="kpi-hero-footer">
+                            <span className={`stat-change ${heroStatCard.color}`}>{heroStatCard.change}</span>
+                            <span className="kpi-hero-cta">
+                                Detail <ArrowRight size={14} aria-hidden="true" />
+                            </span>
                         </div>
                     </div>
-                ))}
+                </div>
+
+                <div className="stat-cards-secondary">
+                    {secondaryStatCards.map((stat, index) => (
+                        <div
+                            key={index}
+                            className={`stat-card ${stat.color} clickable`}
+                            onClick={stat.onClick}
+                            title={stat.tooltip}
+                        >
+                            <div className="stat-icon">
+                                <stat.icon size={22} aria-hidden="true" />
+                            </div>
+                            <div className="stat-content">
+                                <span className="stat-label">{stat.label}</span>
+                                <span className="stat-value">{stat.value}</span>
+                                {stat.change && (
+                                    <span className={`stat-change ${stat.color}`}>{stat.change}</span>
+                                )}
+                            </div>
+                        </div>
+                    ))}
+                </div>
             </div>
 
             {/* Quick Actions */}
@@ -429,76 +642,183 @@ const Dashboard = () => {
                                 onClick={action.onClick}
                                 title={action.tooltip}
                             >
-                                <action.icon size={20} aria-hidden="true" />
+                                <action.icon size={19} aria-hidden="true" />
                                 <span>{action.label}</span>
                             </button>
                         ))}
                 </div>
             </div>
 
-            {/* Cross-Year Charts Grid */}
+            {/* Cross-Year Charts & Upgraded Perbandingan Blok & Status */}
             <div className="dashboard-grid">
                 <div className="dashboard-card chart-card">
-                    <div className="card-header">
-                        <h3>Tren Pemasukan: {compareYears[0]} vs {compareYears[1]}</h3>
+                    <div className="card-header dash-card-head-between">
+                        <div>
+                            <h3>Tren Pemasukan: {compareYears[0]} vs {compareYears[1]}</h3>
+                            <span className="dash-card-sub">Perbandingan penerimaan bulanan (Jan – Des)</span>
+                        </div>
+                        <span className="dash-card-pill">
+                            {blockFilter === 'all' ? 'Blok A & B' : blockFilter}
+                        </span>
                     </div>
-                    <div className="chart-container" style={{ height: '300px', width: '100%' }}>
+                    <div className="chart-container" style={{ height: '320px', width: '100%' }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={charts.monthlyTrend}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.15)" />
-                                <XAxis dataKey="month" tick={{ fill: '#94a3b8', fontSize: 12 }} />
+                            <BarChart data={charts.monthlyTrend} barGap={6}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.18)" />
+                                <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 12 }} axisLine={false} tickLine={false} />
                                 <YAxis
-                                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                                    tick={{ fill: '#64748b', fontSize: 11 }}
+                                    axisLine={false}
+                                    tickLine={false}
                                     tickFormatter={(v) => `${Math.round(v / 1000000)}jt`}
                                 />
-                                <Tooltip formatter={(val) => formatRupiah(val)} />
-                                <Legend />
-                                <Bar dataKey={String(compareYears[0])} fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                                <Bar dataKey={String(compareYears[1])} fill="#10b981" radius={[4, 4, 0, 0]} />
+                                <Tooltip content={<ChartTooltip isCurrency />} cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }} />
+                                <Legend wrapperStyle={{ paddingTop: '12px', fontSize: '12px' }} />
+                                <Bar dataKey={String(compareYears[0])} fill="#3b82f6" radius={[6, 6, 0, 0]} maxBarSize={24} />
+                                <Bar dataKey={String(compareYears[1])} fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={24} />
                             </BarChart>
                         </ResponsiveContainer>
                     </div>
                 </div>
 
-                <div className="dashboard-card">
-                    <div className="card-header">
-                        <h3>Perbandingan Blok &amp; Status</h3>
+                {/* Upgraded Executive Perbandingan Blok & Status Card */}
+                <div className="dashboard-card block-status-card">
+                    <div className="card-header dash-card-head-between">
+                        <div>
+                            <h3>Perbandingan Blok &amp; Status</h3>
+                            <span className="dash-card-sub">Kontribusi blok &amp; komposisi pelunasan</span>
+                        </div>
+                        <span className="dash-card-pill gold">
+                            {blockStatusInsights.totalStatusCount} Slot
+                        </span>
                     </div>
 
-                    <div className="dash-block-compare">
-                        {charts.blockComparison.map((blk) => (
-                            <div key={blk.name} className="dash-block-row">
-                                <span>{blk.name}</span>
-                                <strong>{formatRupiah(blk.total)}</strong>
-                            </div>
-                        ))}
-                    </div>
-
-                    <div style={{ height: '210px', width: '100%' }}>
-                        {charts.statusComposition.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={charts.statusComposition}
-                                        dataKey="value"
-                                        nameKey="name"
-                                        cx="50%"
-                                        cy="50%"
-                                        innerRadius={42}
-                                        outerRadius={68}
-                                        paddingAngle={2}
+                    <div className="bs-body">
+                        {/* Block Cards + Proportional Split Meter */}
+                        <div className="bs-blocks-grid">
+                            {blockStatusInsights.blocks.map((blk) => {
+                                const isSelected = blockFilter === blk.key;
+                                return (
+                                    <button
+                                        key={blk.key}
+                                        type="button"
+                                        className={`bs-block-tile ${blk.variant} ${isSelected ? 'selected' : ''}`}
+                                        onClick={() => setBlockFilter(isSelected ? 'all' : blk.key)}
+                                        title={`Klik untuk filter ${blk.name}`}
                                     >
-                                        {charts.statusComposition.map((entry) => (
-                                            <Cell key={entry.name} fill={entry.color} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip />
-                                    <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        ) : (
-                            <div className="empty-state">Belum ada data pada filter ini.</div>
-                        )}
+                                        <div className="bs-block-top">
+                                            <span className="bs-block-name">
+                                                <i className="bs-dot" />
+                                                {blk.name}
+                                            </span>
+                                            <span className="bs-block-pct">{blk.pct}%</span>
+                                        </div>
+                                        <strong className="bs-block-amount">{formatRupiah(blk.total)}</strong>
+                                        <span className="bs-block-meta">
+                                            {blk.lunasCount} lunas dari {blk.totalRows} catatan
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <div className="bs-split-meter" aria-label="Proporsi pemasukan Blok A dibanding Blok B">
+                            <div className="bs-split-track">
+                                <div
+                                    className="bs-split-fill emerald"
+                                    style={{
+                                        width: `${blockStatusInsights.combinedTotal > 0 ? blockStatusInsights.blokAPct : 50}%`
+                                    }}
+                                />
+                                <div
+                                    className="bs-split-fill blue"
+                                    style={{
+                                        width: `${blockStatusInsights.combinedTotal > 0 ? blockStatusInsights.blokBPct : 50}%`
+                                    }}
+                                />
+                            </div>
+                            <div className="bs-split-labels">
+                                <span>Blok A · {blockStatusInsights.blokAPct}%</span>
+                                <span>Blok B · {blockStatusInsights.blokBPct}%</span>
+                            </div>
+                        </div>
+
+                        {/* Status Composition: Donut + Structured Legend */}
+                        <div className="bs-status-section">
+                            <div className="bs-status-head">
+                                <span>Komposisi Status</span>
+                                <small>{blockStatusInsights.lunasRatePct}% Lunas</small>
+                            </div>
+
+                            {blockStatusInsights.statusItems.length > 0 ? (
+                                <div className="bs-status-layout">
+                                    <div className="bs-donut-wrap">
+                                        <ResponsiveContainer width="100%" height={170}>
+                                            <PieChart>
+                                                <Pie
+                                                    data={blockStatusInsights.statusItems}
+                                                    dataKey="value"
+                                                    nameKey="name"
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    innerRadius={48}
+                                                    outerRadius={70}
+                                                    paddingAngle={3}
+                                                    stroke="none"
+                                                >
+                                                    {blockStatusInsights.statusItems.map((entry) => (
+                                                        <Cell key={entry.name} fill={entry.color} />
+                                                    ))}
+                                                </Pie>
+                                                <Tooltip content={<ChartTooltip isCurrency={false} />} />
+                                            </PieChart>
+                                        </ResponsiveContainer>
+                                        <div className="bs-donut-center">
+                                            <strong>{blockStatusInsights.lunasRatePct}%</strong>
+                                            <span>Lunas</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="bs-status-list">
+                                        {blockStatusInsights.statusItems.map((item) => {
+                                            const isAttention = ['Belum Bayar', 'No Respon', 'Konfirmasi Ibu Devi', 'Kurang Bayar'].includes(item.name);
+                                            return (
+                                                <button
+                                                    key={item.name}
+                                                    type="button"
+                                                    className={`bs-status-row ${isAttention ? 'attention' : ''}`}
+                                                    onClick={() =>
+                                                        isAttention
+                                                            ? setShowUnpaidModal(true)
+                                                            : navigate('/angsuran/admin/monitoring')
+                                                    }
+                                                >
+                                                    <div className="bs-status-row-top">
+                                                        <span className="bs-status-label">
+                                                            <i style={{ backgroundColor: item.color }} />
+                                                            {item.name}
+                                                        </span>
+                                                        <span className="bs-status-count">
+                                                            <strong>{item.value}</strong> ({item.pct}%)
+                                                        </span>
+                                                    </div>
+                                                    <div className="bs-status-bar">
+                                                        <div
+                                                            style={{
+                                                                width: `${Math.max(4, item.pct)}%`,
+                                                                backgroundColor: item.color
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="empty-state compact">Belum ada data pada filter ini.</div>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>

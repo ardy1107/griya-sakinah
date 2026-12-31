@@ -281,7 +281,13 @@ const Layout = () => {
                                 <div className="user-info">
                                     <span className="user-name">{user?.name}</span>
                                     <span className="user-role">
-                                        {user?.role === 'admin' ? 'Administrator' : user?.role === 'developer' ? 'Pengurus Angsuran' : user?.role === 'superadmin' ? 'Super Admin' : 'User'}
+                                        {user?.role === 'admin'
+                                            ? 'Administrator'
+                                            : user?.role === 'developer'
+                                                ? 'Developer · Executive'
+                                                : user?.role === 'superadmin'
+                                                    ? 'Super Admin'
+                                                    : 'User'}
                                     </span>
                                 </div>
                                 <ChevronDown size={16} className={userMenuOpen ? 'rotated' : ''} />
