@@ -623,3 +623,201 @@
         display: flex;
     }
 }
+
+/* Light theme overrides for DonasiSantriAdmin */
+[data-theme="light"] .dsa-root {
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-setup-banner {
+    background: #fffbeb;
+    border-color: #f59e0b;
+    color: #78350f;
+}
+
+[data-theme="light"] .dsa-setup-text strong {
+    color: #92400e;
+}
+
+[data-theme="light"] .dsa-setup-text p {
+    color: #78350f;
+}
+
+[data-theme="light"] .dsa-toolbar,
+[data-theme="light"] .dsa-kpi-card,
+[data-theme="light"] .dsa-panel,
+[data-theme="light"] .dsa-modal {
+    background: #ffffff;
+    border-color: #cbd5e1;
+}
+
+[data-theme="light"] .dsa-title-group h2,
+[data-theme="light"] .dsa-panel-head h3,
+[data-theme="light"] .dsa-kpi-val,
+[data-theme="light"] .dsa-filter-summary strong,
+[data-theme="light"] .dsa-kv-row strong,
+[data-theme="light"] .dsa-modal-head h3 {
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-kpi-val.emerald {
+    color: #047857;
+}
+
+[data-theme="light"] .dsa-kpi-val.rose {
+    color: #be123c;
+}
+
+[data-theme="light"] .dsa-kpi-val.amber {
+    color: #b45309;
+}
+
+[data-theme="light"] .dsa-kpi-val.sky {
+    color: #0369a1;
+}
+
+[data-theme="light"] .dsa-title-group p,
+[data-theme="light"] .dsa-kpi-label,
+[data-theme="light"] .dsa-kpi-sub,
+[data-theme="light"] .dsa-field label,
+[data-theme="light"] .dsa-kv-row span,
+[data-theme="light"] .dsa-loading {
+    color: #475569;
+}
+
+[data-theme="light"] .dsa-filter-summary {
+    border-top-color: #e2e8f0;
+    color: #334155;
+}
+
+[data-theme="light"] .dsa-year-select,
+[data-theme="light"] .dsa-input,
+[data-theme="light"] .dsa-select {
+    background: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-btn-slate {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-btn-slate:hover:not(:disabled) {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-btn-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+[data-theme="light"] .dsa-toast.success {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+
+[data-theme="light"] .dsa-toast.error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+[data-theme="light"] .dsa-subtab {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+
+[data-theme="light"] .dsa-subtab:hover {
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+[data-theme="light"] .dsa-subtab.active {
+    background: #065f46;
+    border-color: #065f46;
+    color: #ffffff;
+}
+
+[data-theme="light"] .dsa-badge-count {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-subtab.active .dsa-badge-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+[data-theme="light"] .dsa-kv-row,
+[data-theme="light"] .dsa-mobile-card {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+[data-theme="light"] .dsa-mobile-card-actions {
+    border-top-color: #e2e8f0;
+}
+
+[data-theme="light"] .dsa-table-wrap {
+    border-color: #cbd5e1;
+}
+
+[data-theme="light"] .dsa-table th {
+    background: #f1f5f9;
+    color: #334155;
+    border-bottom-color: #cbd5e1;
+}
+
+[data-theme="light"] .dsa-table td {
+    border-bottom-color: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-table tr.is-total td {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+[data-theme="light"] .dsa-toggle-btn {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #334155;
+}
+
+[data-theme="light"] .dsa-toggle-btn.is-hadir {
+    background: #065f46;
+    border-color: #065f46;
+    color: #ffffff;
+}
+
+[data-theme="light"] .dsa-modal-head {
+    border-bottom-color: #e2e8f0;
+}
+
+[data-theme="light"] .dsa-pill.ok,
+[data-theme="light"] .dsa-pill.income {
+    background: #dcfce7;
+    color: #166534;
+}
+
+[data-theme="light"] .dsa-pill.warn,
+[data-theme="light"] .dsa-pill.cash {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+[data-theme="light"] .dsa-pill.expense {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+[data-theme="light"] .dsa-pill.transfer {
+    background: #e0f2fe;
+    color: #0369a1;
+}

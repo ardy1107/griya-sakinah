@@ -813,3 +813,140 @@
         padding: 1rem;
     }
 }
+
+/* ============================================
+   LIGHT THEME OVERRIDES ([data-theme="light"])
+   ============================================ */
+[data-theme="light"] .admin-dashboard {
+    background: #f5f7fa;
+    color: #0f172a;
+}
+
+[data-theme="light"] .admin-sidebar,
+[data-theme="light"] .unified-sidebar {
+    background: #ffffff;
+    border-right-color: #cbd5e1;
+}
+
+[data-theme="light"] .sidebar-header,
+[data-theme="light"] .sidebar-footer {
+    border-color: #e2e8f0;
+}
+
+[data-theme="light"] .brand-title,
+[data-theme="light"] .profile-name,
+[data-theme="light"] .admin-header h1,
+[data-theme="light"] .section-title,
+[data-theme="light"] .module-info h3,
+[data-theme="light"] .module-stats .stat-value,
+[data-theme="light"] .stat-card .stat-value,
+[data-theme="light"] .users-header h2,
+[data-theme="light"] .modal-header h2 {
+    color: #0f172a;
+}
+
+[data-theme="light"] .brand-subtitle,
+[data-theme="light"] .profile-role,
+[data-theme="light"] .admin-header p,
+[data-theme="light"] .module-info p,
+[data-theme="light"] .module-stats .stat-label,
+[data-theme="light"] .stat-card .stat-label,
+[data-theme="light"] .settings-content .coming-soon {
+    color: #475569;
+}
+
+[data-theme="light"] .nav-item {
+    color: #475569;
+}
+
+[data-theme="light"] .nav-item:hover {
+    background: #eef2f6;
+    color: #0f172a;
+}
+
+[data-theme="light"] .nav-item.active {
+    color: #ffffff;
+}
+
+[data-theme="light"] .admin-header {
+    background: #ffffff;
+    border-bottom-color: #cbd5e1;
+}
+
+[data-theme="light"] .mobile-menu-trigger,
+[data-theme="light"] .theme-toggle,
+[data-theme="light"] .btn-secondary,
+[data-theme="light"] .modal-close {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .theme-toggle:hover,
+[data-theme="light"] .btn-secondary:hover,
+[data-theme="light"] .modal-close:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .module-card,
+[data-theme="light"] .stat-card,
+[data-theme="light"] .users-table-container,
+[data-theme="light"] .modal-content {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .module-arrow {
+    color: #64748b;
+}
+
+[data-theme="light"] .users-table th {
+    background: #f1f5f9;
+    color: #334155;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+[data-theme="light"] .users-table td {
+    color: #0f172a;
+    border-top-color: #e2e8f0;
+}
+
+[data-theme="light"] .users-table code {
+    background: #f1f5f9;
+    color: #047857;
+    border: 1px solid #cbd5e1;
+}
+
+[data-theme="light"] .role-badge {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+[data-theme="light"] .btn-icon {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+}
+
+[data-theme="light"] .modal-header {
+    border-bottom-color: #e2e8f0;
+}
+
+[data-theme="light"] .modal-form .form-group label {
+    color: #334155;
+}
+
+[data-theme="light"] .modal-form .form-group input,
+[data-theme="light"] .modal-form .form-group select {
+    background: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+[data-theme="light"] .spiritual-featured-badges .badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.35);
+}

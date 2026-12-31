@@ -761,3 +761,127 @@
     padding: 4px;
     cursor: pointer;
 }
+
+/* Light theme overrides for CommunityAdmin */
+[data-theme="light"] .community-admin {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .panel-tabs {
+    background: #f1f5f9;
+    border-bottom-color: #cbd5e1;
+}
+
+[data-theme="light"] .panel-tab {
+    color: #475569;
+}
+
+[data-theme="light"] .panel-tab:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .panel-tab.active {
+    background: #ffffff;
+}
+
+[data-theme="light"] .stat {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+}
+
+[data-theme="light"] .stat .value,
+[data-theme="light"] .section-header h3,
+[data-theme="light"] .panel-header h3,
+[data-theme="light"] .member-info .name,
+[data-theme="light"] .resident-info .name,
+[data-theme="light"] .spin-section h3,
+[data-theme="light"] .modal-box h4,
+[data-theme="light"] .ca-slot-toggle {
+    color: #0f172a;
+}
+
+[data-theme="light"] .stat .label,
+[data-theme="light"] .member-info .blok,
+[data-theme="light"] .resident-info .details,
+[data-theme="light"] .ca-loading,
+[data-theme="light"] .ca-empty {
+    color: #475569;
+}
+
+[data-theme="light"] .member-item,
+[data-theme="light"] .resident-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+[data-theme="light"] .member-actions button,
+[data-theme="light"] .resident-actions button,
+[data-theme="light"] .ca-slot-edit,
+[data-theme="light"] .ca-preview-link,
+[data-theme="light"] .ca-link-btn {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+}
+
+[data-theme="light"] .member-actions button:hover,
+[data-theme="light"] .resident-actions button:hover,
+[data-theme="light"] .ca-slot-toggle:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .ca-takjil-table th,
+[data-theme="light"] .ca-takjil-table td {
+    border-bottom-color: #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .modal-box {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .modal-box input,
+[data-theme="light"] .modal-box select,
+[data-theme="light"] .modal-box textarea {
+    background: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+[data-theme="light"] .checkbox-label {
+    color: #334155;
+}
+
+[data-theme="light"] .modal-buttons button:first-child {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
+[data-theme="light"] .ca-source-bar.live {
+    background: #ecfdf5;
+    color: #047857;
+    border-bottom-color: #a7f3d0;
+}
+
+[data-theme="light"] .ca-source-bar.local {
+    background: #fffbeb;
+    color: #b45309;
+    border-bottom-color: #fde68a;
+}
+
+[data-theme="light"] .ca-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+[data-theme="light"] .ca-pending-box h4 {
+    color: #b45309;
+}

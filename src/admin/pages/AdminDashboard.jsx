@@ -23,7 +23,15 @@ const AdminDashboard = () => {
     const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
     const [showUserModal, setShowUserModal] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
-    const [theme, setTheme] = useState('dark');
+    const [theme, setTheme] = useState(() => {
+        const saved = localStorage.getItem('theme');
+        return saved === 'light' || saved === 'dark' ? saved : 'light';
+    });
+
+    useEffect(() => {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+    }, [theme]);
 
     useEffect(() => {
         fetchUsers();
@@ -35,9 +43,7 @@ const AdminDashboard = () => {
     };
 
     const toggleTheme = () => {
-        const newTheme = theme === 'dark' ? 'light' : 'dark';
-        setTheme(newTheme);
-        document.documentElement.setAttribute('data-theme', newTheme);
+        setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
     };
 
     const moduleCards = [

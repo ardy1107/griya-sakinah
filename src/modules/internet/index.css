@@ -77,26 +77,29 @@
 
 /* Light Theme Overrides */
 .light-theme {
-  --bg-primary: #f8fafc;
-  --bg-secondary: #f1f5f9;
-  --bg-tertiary: #ffffff;
+  --bg-primary: #f4f6f9;
+  --bg-secondary: #eaf0f6;
+  --bg-tertiary: #e2e8f0;
   --bg-card: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.85);
+  --bg-glass: rgba(255, 255, 255, 0.94);
+  --bg-glass-light: rgba(15, 23, 42, 0.03);
 
   --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-secondary: #334155;
+  --text-muted: #526071;
 
-  --border-color: rgba(0, 0, 0, 0.08);
-  --border-light: rgba(0, 0, 0, 0.04);
+  --border-color: rgba(15, 23, 42, 0.16);
+  --border-light: rgba(15, 23, 42, 0.10);
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.1);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.09);
+  --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.14);
 
-  --color-primary-glow: rgba(16, 185, 129, 0.15);
-  
+  --color-primary-glow: rgba(16, 185, 129, 0.18);
+
   --color-border: var(--border-color); /* Alias to prevent missing borders */
+  --mobile-header-bg: rgba(255, 255, 255, 0.96);
+  --nav-mobile-bg: rgba(255, 255, 255, 0.98);
 }
 
 /* Fix Hero Value contrast in Light Mode */
@@ -6860,8 +6863,8 @@ a:hover {
   min-width: 38px !important;
   min-height: 38px !important;
   border-radius: 10px !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-tertiary) !important;
   color: var(--text-primary) !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -6871,13 +6874,13 @@ a:hover {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   position: relative;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-xs);
 }
 
 .header-action-btn:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.25) !important;
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-focus) !important;
   transform: translateY(-1px);
 }
 
@@ -6940,7 +6943,7 @@ a:hover {
     z-index: 1000 !important;
     backdrop-filter: blur(16px) !important;
     -webkit-backdrop-filter: blur(16px) !important;
-    background: rgba(11, 17, 30, 0.95) !important;
+    background: var(--mobile-header-bg, rgba(11, 17, 30, 0.95)) !important;
     border-bottom: 1px solid var(--border-color) !important;
     display: flex !important;
     align-items: center !important;
@@ -6995,12 +6998,12 @@ a:hover {
     flex-direction: column !important;
     gap: 6px !important;
     padding: 12px 14px !important;
-    background: rgba(11, 17, 30, 0.98) !important;
+    background: var(--nav-mobile-bg, rgba(11, 17, 30, 0.98)) !important;
     backdrop-filter: blur(20px) !important;
     -webkit-backdrop-filter: blur(20px) !important;
     border-top: 1px solid var(--border-color) !important;
     border-bottom: 1px solid var(--border-color) !important;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65) !important;
+    box-shadow: var(--shadow-lg) !important;
     position: absolute !important;
     top: 58px !important;
     left: 0 !important;
@@ -7030,32 +7033,32 @@ a:hover {
     font-size: 0.9rem !important;
     font-weight: 600 !important;
     text-decoration: none !important;
-    background: rgba(255, 255, 255, 0.03) !important;
-    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
     transition: all 0.15s ease !important;
   }
 
   .nav-mobile a:hover,
   .nav-mobile a:active,
   .nav-mobile a.active {
-    background: rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(255, 255, 255, 0.16) !important;
+    background: var(--bg-tertiary) !important;
+    border-color: var(--border-focus) !important;
   }
 
   .theme-blok-b .nav-mobile a:hover,
   .theme-blok-b .nav-mobile a:active,
   .theme-blok-b .nav-mobile a.active {
-    border-color: rgba(59, 130, 246, 0.4) !important;
-    color: #60a5fa !important;
-    background: rgba(59, 130, 246, 0.08) !important;
+    border-color: rgba(37, 99, 235, 0.45) !important;
+    color: #2563eb !important;
+    background: rgba(59, 130, 246, 0.1) !important;
   }
 
   .theme-blok-a .nav-mobile a:hover,
   .theme-blok-a .nav-mobile a:active,
   .theme-blok-a .nav-mobile a.active {
-    border-color: rgba(16, 185, 129, 0.4) !important;
-    color: #34d399 !important;
-    background: rgba(16, 185, 129, 0.08) !important;
+    border-color: rgba(5, 150, 105, 0.45) !important;
+    color: #059669 !important;
+    background: rgba(16, 185, 129, 0.1) !important;
   }
 
   .main-content {
@@ -7871,4 +7874,467 @@ a:hover {
 .warga-mobile-saldo {
   font-size: 0.75rem;
   color: var(--text-secondary);
+}
+
+/* ================================================================
+   COMPREHENSIVE LIGHT MODE OVERRIDES (.light-theme)
+   Fixes hardcoded dark surfaces, invisible borders, and menus
+   ================================================================ */
+.light-theme .card {
+  box-shadow: var(--shadow-sm);
+}
+
+.light-theme .card::before {
+  background: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.08), transparent);
+}
+
+.light-theme .form-input,
+.light-theme .form-select,
+.light-theme .form-textarea,
+.light-theme .bukukas-search {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.22);
+  color: #0f172a;
+}
+
+.light-theme .nav-link:hover,
+.light-theme .nav-link.active {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.light-theme.theme-blok-b .nav-link:hover,
+.light-theme.theme-blok-b .nav-link.active,
+.light-theme .theme-blok-b .nav-link:hover,
+.light-theme .theme-blok-b .nav-link.active {
+  color: #1d4ed8;
+  background: rgba(59, 130, 246, 0.12);
+}
+
+/* Hero Main Panel */
+.light-theme .hero-main-panel {
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.08) 0%, #ffffff 48%, rgba(16, 185, 129, 0.05) 100%);
+  border-color: rgba(5, 150, 105, 0.35);
+  box-shadow: var(--shadow-md);
+}
+
+.light-theme.theme-blok-b .hero-main-panel,
+.light-theme .theme-blok-b .hero-main-panel {
+  background: linear-gradient(160deg, rgba(59, 130, 246, 0.08) 0%, #ffffff 48%, rgba(59, 130, 246, 0.05) 100%);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
+.light-theme .theme-blok-b .hero-main-label {
+  color: #1d4ed8;
+}
+
+.light-theme .theme-blok-b .hero-main-value {
+  color: #1d4ed8 !important;
+}
+
+.light-theme .theme-blok-b .hero-main-badge {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1e40af;
+  border-color: rgba(37, 99, 235, 0.3);
+}
+
+/* Warga Kas Utama Hero Card */
+.light-theme .warga-kas-card {
+  background: linear-gradient(145deg, #ffffff, #f8fafc);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+.light-theme .warga-kas-card.theme-blok-a {
+  border-color: rgba(5, 150, 105, 0.4);
+  box-shadow: 0 10px 26px -10px rgba(5, 150, 105, 0.18), var(--shadow-sm);
+}
+
+.light-theme .warga-kas-card.theme-blok-b {
+  border-color: rgba(37, 99, 235, 0.4);
+  box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.18), var(--shadow-sm);
+}
+
+.light-theme .warga-kas-badge {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.light-theme .theme-blok-a .warga-kas-badge {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.35);
+  box-shadow: none;
+}
+
+.light-theme .theme-blok-b .warga-kas-badge {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: none;
+}
+
+.light-theme .warga-kas-tap-hint {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.15);
+  color: #334155;
+}
+
+.light-theme .warga-kas-card:hover .warga-kas-tap-hint {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.28);
+}
+
+.light-theme .warga-kas-amount {
+  color: #0f172a;
+}
+
+.light-theme .theme-blok-a .warga-kas-amount {
+  color: #047857;
+}
+
+.light-theme .theme-blok-b .warga-kas-amount {
+  color: #1d4ed8;
+}
+
+.light-theme .warga-kas-flow-pill {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.light-theme .warga-kas-flow-pill:hover {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.24);
+}
+
+.light-theme .warga-kas-flow-val.positive {
+  color: #15803d;
+}
+
+.light-theme .warga-kas-flow-val.negative {
+  color: #b91c1c;
+}
+
+.light-theme .warga-kas-footer-banner {
+  border-top-color: rgba(15, 23, 42, 0.12);
+}
+
+/* Status Filter Chips, Search, Resident Status Grid */
+.light-theme .filter-chip {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #334155;
+}
+
+.light-theme .filter-chip:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.light-theme .filter-chip.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.light-theme .theme-blok-a .filter-chip.chip-lunas.active {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #059669;
+  box-shadow: none;
+}
+
+.light-theme .theme-blok-b .filter-chip.chip-lunas.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #2563eb;
+  box-shadow: none;
+}
+
+.light-theme .filter-chip.chip-belum.active {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #dc2626;
+  box-shadow: none;
+}
+
+.light-theme .chip-count {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.light-theme .chip-count.lunas {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.light-theme .chip-count.belum {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.light-theme .status-search-input {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.22);
+  color: #0f172a;
+}
+
+.light-theme .status-search-input:focus {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+.light-theme .status-search-clear {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.light-theme .status-search-clear:hover {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+.light-theme .warga-status-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+.light-theme .theme-blok-a .warga-status-card.paid {
+  border-color: rgba(5, 150, 105, 0.45);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.1);
+}
+
+.light-theme .theme-blok-b .warga-status-card.paid {
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+}
+
+.light-theme .warga-status-card.unpaid {
+  background: #fffafa;
+  border-color: rgba(220, 38, 38, 0.35);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.08);
+}
+
+.light-theme .status-reset-btn {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.2);
+  color: #0f172a;
+}
+
+.light-theme .status-reset-btn:hover {
+  background: #e2e8f0;
+}
+
+/* Transparansi & Resident Modals */
+.light-theme .warga-transparansi-modal,
+.light-theme .resident-modal-premium,
+.light-theme .modal.kas-utama-modal {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.2);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.25);
+}
+
+.light-theme .modal-drag-handle {
+  background: rgba(15, 23, 42, 0.2);
+}
+
+.light-theme .warga-modal-badge,
+.light-theme .resident-modal-badge,
+.light-theme .warga-transaksi-tag,
+.light-theme .resident-history-item-receipt {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.light-theme .warga-modal-summary,
+.light-theme .resident-profile-card {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.light-theme .warga-modal-summary-item .val.main {
+  color: #047857;
+}
+
+.light-theme .theme-blok-b .warga-modal-summary-item .val.main {
+  color: #1d4ed8;
+}
+
+.light-theme .warga-modal-tabs {
+  background: #f1f5f9;
+  border-bottom-color: rgba(15, 23, 42, 0.14);
+}
+
+.light-theme .warga-modal-tab {
+  color: #475569;
+}
+
+.light-theme .warga-modal-tab.active {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+.light-theme .theme-blok-a .warga-modal-tab.active {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: rgba(5, 150, 105, 0.4);
+}
+
+.light-theme .theme-blok-b .warga-modal-tab.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.4);
+}
+
+.light-theme .warga-transaksi-item,
+.light-theme .resident-history-item {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.light-theme .warga-transaksi-item:hover,
+.light-theme .resident-history-item:hover {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.24);
+}
+
+.light-theme .warga-rekap-table-wrap {
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+.light-theme .warga-rekap-table th {
+  background: #eaf0f6;
+  color: #334155;
+  border-bottom-color: rgba(15, 23, 42, 0.18);
+}
+
+.light-theme .warga-rekap-table td {
+  border-bottom-color: rgba(15, 23, 42, 0.10);
+}
+
+.light-theme .warga-rekap-table tr:hover td {
+  background: #f8fafc;
+}
+
+.light-theme .resident-receipt-btn {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border-color: #059669;
+  color: #064e3b;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.12);
+}
+
+.light-theme .theme-blok-b .resident-receipt-btn {
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border-color: #2563eb;
+  color: #1e3a8a;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+
+.light-theme .receipt-btn-text strong {
+  color: #0f172a;
+}
+
+.light-theme .resident-receipt-btn:hover .resident-receipt-btn-arrow {
+  color: #0f172a;
+}
+
+/* Kas Utama Tracker Modal */
+.light-theme .kas-overview-box {
+  background: linear-gradient(145deg, #ecfdf5 0%, #ffffff 100%);
+  border-color: rgba(5, 150, 105, 0.35);
+  box-shadow: var(--shadow-sm);
+}
+
+.light-theme .theme-blok-b .kas-overview-box {
+  background: linear-gradient(145deg, #eff6ff 0%, #ffffff 100%);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
+.light-theme .kas-overview-balance {
+  color: #047857;
+}
+
+.light-theme .theme-blok-b .kas-overview-balance {
+  color: #1d4ed8 !important;
+}
+
+.light-theme .kas-overview-pill.incoming {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.light-theme .kas-overview-pill.outgoing {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.light-theme .kas-filter-btn {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+}
+
+.light-theme .kas-filter-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.light-theme .kas-filter-btn.active {
+  color: #ffffff;
+}
+
+.light-theme .kas-tracker-item {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-xs);
+}
+
+.light-theme .kas-tracker-item:hover {
+  border-color: rgba(15, 23, 42, 0.25);
+}
+
+.light-theme .kas-badge-tag.dana {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.light-theme .theme-blok-b .kas-badge-tag.dana {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.light-theme .kas-badge-tag.iuran {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+.light-theme .kas-badge-tag.pengeluaran {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.light-theme .kas-tracker-nominal.income {
+  color: #15803d;
+}
+
+.light-theme .theme-blok-b .kas-tracker-nominal.income {
+  color: #1d4ed8;
+}
+
+.light-theme .kas-tracker-nominal.expense {
+  color: #b91c1c;
+}
+
+.light-theme .kas-tracker-pdf-btn {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
 }
