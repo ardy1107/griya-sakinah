@@ -66,6 +66,15 @@ const isMissingColumnError = (error) => {
     );
 };
 
+const formatWriteError = (error) => {
+    if (!error) return 'Terjadi kesalahan saat menyimpan ke database.';
+    const msg = String(error.message || '');
+    if (error.code === '42501' || msg.toLowerCase().includes('permission denied')) {
+        return 'Izin tulis database ditolak (permission denied). Jalankan sql/donasi_santri_restore_writes.sql di Supabase SQL Editor (Project Angsuran).';
+    }
+    return msg;
+};
+
 const readLocalStore = () => {
     try {
         const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -273,7 +282,7 @@ export async function saveDonasiSantriSettings(tahun, updates, storageMode = 'su
             .upsert(basePayload, { onConflict: 'tahun' })
             .select()
             .single();
-        if (fallbackRes.error) return { success: false, error: fallbackRes.error.message };
+        if (fallbackRes.error) return { success: false, error: formatWriteError(fallbackRes.error) };
         return {
             success: true,
             needsQrisMigration: true,
@@ -281,7 +290,7 @@ export async function saveDonasiSantriSettings(tahun, updates, storageMode = 'su
         };
     }
 
-    if (error) return { success: false, error: error.message };
+    if (error) return { success: false, error: formatWriteError(error) };
     return { success: true, data };
 }
 
@@ -322,7 +331,7 @@ export async function createDonasiTransaction(tx, storageMode = 'supabase') {
         .select()
         .single();
 
-    if (error) return { success: false, error: error.message };
+    if (error) return { success: false, error: formatWriteError(error) };
     return { success: true, data };
 }
 
@@ -361,7 +370,7 @@ export async function updateDonasiTransaction(id, tx, storageMode = 'supabase') 
         .select()
         .single();
 
-    if (error) return { success: false, error: error.message };
+    if (error) return { success: false, error: formatWriteError(error) };
     return { success: true, data };
 }
 
@@ -381,7 +390,7 @@ export async function deleteDonasiTransaction(id, storageMode = 'supabase') {
         .delete()
         .eq('id', id);
 
-    if (error) return { success: false, error: error.message };
+    if (error) return { success: false, error: formatWriteError(error) };
     return { success: true };
 }
 
@@ -424,7 +433,7 @@ export async function upsertDailyTransport(dayRecord, updates, transportRate = 1
         .select()
         .single();
 
-    if (error) return { success: false, error: error.message };
+    if (error) return { success: false, error: formatWriteError(error) };
     return { success: true, data };
 }
 
