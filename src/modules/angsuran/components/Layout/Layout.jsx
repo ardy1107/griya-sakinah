@@ -97,7 +97,16 @@ const Layout = () => {
             path: '/angsuran/admin/dashboard',
             icon: LayoutDashboard,
             label: 'Dashboard',
-            tooltip: 'Lihat ringkasan pemasukan, pengeluaran, dan statistik bulanan',
+            tooltip: 'Ringkasan pemasukan, saldo bersih, & grafik utama',
+            roles: ['admin', 'developer', 'superadmin']
+        },
+        {
+            path: '/angsuran/admin/monitoring',
+            icon: Activity,
+            label: user?.role === 'developer' ? 'Cek Pembayaran' : 'Monitoring & Invoice',
+            tooltip: user?.role === 'developer'
+                ? 'Review setoran per rumah tiap bulan (Matriks 12 Bulan & rincian) untuk sinkronisasi catatan'
+                : 'Pantau status pembayaran, filter lintas tahun, dan cetak kwitansi atau invoice',
             roles: ['admin', 'developer', 'superadmin']
         },
         {
@@ -108,24 +117,17 @@ const Layout = () => {
             roles: ['admin', 'developer', 'superadmin']
         },
         {
-            path: '/angsuran/admin/monitoring',
-            icon: Activity,
-            label: 'Monitoring & Invoice',
-            tooltip: 'Pantau status pembayaran, filter lintas tahun, dan cetak kwitansi atau invoice',
-            roles: ['admin', 'developer', 'superadmin']
-        },
-        {
             path: '/angsuran/admin/history',
             icon: CreditCard,
             label: 'Riwayat Transaksi',
             tooltip: 'Lihat detail semua pembayaran yang sudah masuk',
-            roles: ['admin', 'developer', 'superadmin']
+            roles: ['admin', 'superadmin']
         },
         {
             path: '/angsuran/admin/units',
             icon: Building2,
             label: 'Data Unit',
-            tooltip: 'Kelola data penghuni dan unit rumah',
+            tooltip: 'Lihat profil unit dan histori pembayaran lengkap per rumah',
             roles: ['admin', 'developer', 'superadmin']
         },
         {
@@ -147,7 +149,7 @@ const Layout = () => {
             icon: FileText,
             label: 'Laporan',
             tooltip: 'Buat dan unduh laporan keuangan',
-            roles: ['admin', 'developer', 'superadmin']
+            roles: ['admin', 'superadmin']
         },
         {
             path: '/angsuran/admin/audit',
@@ -168,7 +170,7 @@ const Layout = () => {
             icon: Phone,
             label: 'Kontak Warga',
             tooltip: 'Direktori kontak semua penghuni',
-            roles: ['admin', 'developer', 'superadmin']
+            roles: ['admin', 'superadmin']
         },
         {
             path: '/angsuran/admin/settings',

@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 import {
     getUnits,
     getPayments,
@@ -80,6 +81,8 @@ const STATUS_META = {
 };
 
 const HousingMap = () => {
+    const { user } = useAuth();
+    const isDeveloperOnly = user?.role === 'developer';
     const navigate = useNavigate();
     const now = new Date();
 
@@ -412,7 +415,7 @@ const HousingMap = () => {
                         onClick={() => navigate('/angsuran/admin/monitoring')}
                     >
                         <Activity size={16} aria-hidden="true" />
-                        <span>Monitoring Tabel</span>
+                        <span>{isDeveloperOnly ? 'Cek Pembayaran' : 'Monitoring Tabel'}</span>
                     </button>
                     <button
                         type="button"
@@ -588,7 +591,9 @@ const HousingMap = () => {
             <div className="info-box">
                 <Info size={18} aria-hidden="true" />
                 <span>
-                    Klik rumah mana saja untuk membuka kartu rincian lengkap (status rapel, kwitansi, invoice, WA pengingat, atau profil unit).
+                    {isDeveloperOnly
+                        ? 'Klik rumah mana saja untuk melihat status pembayaran, catatan rapel, kwitansi, atau profil lengkap unit.'
+                        : 'Klik rumah mana saja untuk membuka kartu rincian lengkap (status rapel, kwitansi, invoice, WA pengingat, atau profil unit).'}
                 </span>
             </div>
 
@@ -694,7 +699,7 @@ const HousingMap = () => {
                             </div>
 
                             <div className="map-modal-actions">
-                                {selectedHouse.unit.phone && (
+                                {!isDeveloperOnly && selectedHouse.unit.phone && (
                                     <button
                                         type="button"
                                         className="map-act-btn wa"
@@ -727,7 +732,7 @@ const HousingMap = () => {
                                     </button>
                                 )}
 
-                                {selectedHouse.visualStatus === 'unpaid' && (
+                                {!isDeveloperOnly && selectedHouse.visualStatus === 'unpaid' && (
                                     <button
                                         type="button"
                                         className="map-act-btn invoice"

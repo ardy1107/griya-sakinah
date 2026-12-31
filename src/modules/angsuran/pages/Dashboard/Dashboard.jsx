@@ -413,11 +413,13 @@ const Dashboard = () => {
 
     const quickActions = [
         {
-            label: 'Monitoring & Invoice',
+            label: isAdmin() ? 'Monitoring & Invoice' : 'Cek Pembayaran (Matriks)',
             icon: Activity,
             color: 'green',
             onClick: () => navigate('/angsuran/admin/monitoring'),
-            tooltip: 'Buka monitoring lintas tahun, cetak kwitansi dan invoice',
+            tooltip: isAdmin()
+                ? 'Buka monitoring lintas tahun, cetak kwitansi dan invoice'
+                : 'Review pembayaran bulanan per rumah (Matriks 12 Bulan & Daftar)',
             visible: true
         },
         {
@@ -458,7 +460,7 @@ const Dashboard = () => {
             color: 'green',
             onClick: () => navigate('/angsuran/admin/reports'),
             tooltip: 'Unduh laporan PDF atau CSV bulanan',
-            visible: true
+            visible: isAdmin()
         }
     ];
 
@@ -555,7 +557,7 @@ const Dashboard = () => {
                         onClick={() => navigate('/angsuran/admin/monitoring')}
                     >
                         <Activity size={17} aria-hidden="true" />
-                        <span>Monitoring Lengkap</span>
+                        <span>{isAdmin() ? 'Monitoring Lengkap' : 'Cek Pembayaran'}</span>
                     </button>
                     <button
                         type="button"
@@ -1000,7 +1002,7 @@ const Dashboard = () => {
                                     <th>Terakhir Bayar</th>
                                     <th>Durasi</th>
                                     <th>Total Dibayar</th>
-                                    <th>Aksi</th>
+                                    {isAdmin() && <th>Aksi</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -1026,20 +1028,22 @@ const Dashboard = () => {
                                             </span>
                                         </td>
                                         <td>{formatRupiah(unit.totalPaid)}</td>
-                                        <td>
-                                            <button
-                                                type="button"
-                                                className="action-button whatsapp"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleSendReminder(unit);
-                                                }}
-                                            >
-                                                <Phone size={14} aria-hidden="true" />
-                                                <span>Ingatkan</span>
-                                                <ExternalLink size={12} aria-hidden="true" />
-                                            </button>
-                                        </td>
+                                        {isAdmin() && (
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    className="action-button whatsapp"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleSendReminder(unit);
+                                                    }}
+                                                >
+                                                    <Phone size={14} aria-hidden="true" />
+                                                    <span>Ingatkan</span>
+                                                    <ExternalLink size={12} aria-hidden="true" />
+                                                </button>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>
@@ -1148,7 +1152,7 @@ const Dashboard = () => {
                                                     </div>
 
                                                     <div className="grouped-unit-actions" onClick={(e) => e.stopPropagation()}>
-                                                        {!isPaidTab && row.phone && (
+                                                        {isAdmin() && !isPaidTab && row.phone && (
                                                             <button
                                                                 type="button"
                                                                 className="grouped-btn wa"

@@ -97,6 +97,7 @@ const formatCleanInstallment = (label = '') => {
 
 const PaymentMonitoring = () => {
     const { user } = useAuth();
+    const isDeveloperOnly = user?.role === 'developer';
     const now = new Date();
 
     const [units, setUnits] = useState([]);
@@ -105,8 +106,10 @@ const PaymentMonitoring = () => {
     const [statusTableReady, setStatusTableReady] = useState(true);
     const [loading, setLoading] = useState(true);
 
-    // View mode: 'ringkasan' (Google Sheet Dashboard + Detail) | 'matriks' (12-Month Grid)
-    const [activeView, setActiveView] = useState('ringkasan');
+    // View mode: Ibu Devi starts on 'matriks' (12-Month Review Table) to avoid duplicate dashboard/infographics
+    const [activeView, setActiveView] = useState(() =>
+        user?.role === 'developer' ? 'matriks' : 'ringkasan'
+    );
     const [showChartsMobile, setShowChartsMobile] = useState(false);
     const [showPelunasanInMatrix, setShowPelunasanInMatrix] = useState(false);
 
@@ -387,32 +390,63 @@ const PaymentMonitoring = () => {
             {/* Header */}
             <div className="monitoring-header">
                 <div>
-                    <h1>Monitoring Pembayaran Warga</h1>
-                    <p>Pantau cicilan lintas tahun, status tindak lanjut, serta cetak kwitansi dan invoice resmi.</p>
+                    <h1>{isDeveloperOnly ? 'Cek & Review Pembayaran' : 'Monitoring Pembayaran Warga'}</h1>
+                    <p>
+                        {isDeveloperOnly
+                            ? 'Review seluruh setoran per rumah tiap bulan (Matriks 12 Bulan & Daftar Transaksi) untuk sinkronisasi dengan catatan Anda.'
+                            : 'Pantau cicilan lintas tahun, status tindak lanjut, serta cetak kwitansi dan invoice resmi.'}
+                    </p>
                 </div>
 
                 <div className="monitoring-header-actions">
-                    <div className="view-switcher" role="tablist" aria-label="Pilih tampilan monitoring">
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={activeView === 'ringkasan'}
-                            className={`view-tab ${activeView === 'ringkasan' ? 'active' : ''}`}
-                            onClick={() => setActiveView('ringkasan')}
-                        >
-                            <ListFilter size={16} aria-hidden="true" />
-                            <span>Detail &amp; Grafik</span>
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={activeView === 'matriks'}
-                            className={`view-tab ${activeView === 'matriks' ? 'active' : ''}`}
-                            onClick={() => setActiveView('matriks')}
-                        >
-                            <Grid3X3 size={16} aria-hidden="true" />
-                            <span>Matriks 12 Bulan</span>
-                        </button>
+                    <div className="view-switcher" role="tablist" aria-label="Pilih tampilan pembayaran">
+                        {isDeveloperOnly ? (
+                            <>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeView === 'matriks'}
+                                    className={`view-tab ${activeView === 'matriks' ? 'active' : ''}`}
+                                    onClick={() => setActiveView('matriks')}
+                                >
+                                    <Grid3X3 size={16} aria-hidden="true" />
+                                    <span>Matriks 12 Bulan</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeView === 'ringkasan'}
+                                    className={`view-tab ${activeView === 'ringkasan' ? 'active' : ''}`}
+                                    onClick={() => setActiveView('ringkasan')}
+                                >
+                                    <ListFilter size={16} aria-hidden="true" />
+                                    <span>Daftar Per Bulan</span>
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeView === 'ringkasan'}
+                                    className={`view-tab ${activeView === 'ringkasan' ? 'active' : ''}`}
+                                    onClick={() => setActiveView('ringkasan')}
+                                >
+                                    <ListFilter size={16} aria-hidden="true" />
+                                    <span>Detail &amp; Grafik</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeView === 'matriks'}
+                                    className={`view-tab ${activeView === 'matriks' ? 'active' : ''}`}
+                                    onClick={() => setActiveView('matriks')}
+                                >
+                                    <Grid3X3 size={16} aria-hidden="true" />
+                                    <span>Matriks 12 Bulan</span>
+                                </button>
+                            </>
+                        )}
                     </div>
 
                     <button
@@ -546,8 +580,11 @@ const PaymentMonitoring = () => {
 
             {activeView === 'ringkasan' ? (
                 <>
-                    {/* 4 Interactive KPI Cards (Click to Quick-Filter) */}
-                    <section className="mon-kpi-grid" aria-label="Ringkasan status sesuai filter">
+                    {/* Avoid duplicate KPI cards & 4 infographics for Ibu Devi (charts stay strictly on Dashboard) */}
+                    {!isDeveloperOnly && (
+                        <>
+                            {/* 4 Interactive KPI Cards (Click to Quick-Filter) */}
+                            <section className="mon-kpi-grid" aria-label="Ringkasan status sesuai filter">
                         <button
                             type="button"
                             className={`mon-kpi-card is-emerald ${statusFilter === 'all' ? 'is-selected' : ''}`}
@@ -704,6 +741,8 @@ const PaymentMonitoring = () => {
                             </div>
                         </div>
                     </section>
+                        </>
+                    )}
 
                     {/* Detail Table (Desktop) & Cards (Mobile) */}
                     <section className="mon-detail-section" aria-label="Detail Transaksi dan Status Warga">
@@ -814,7 +853,7 @@ const PaymentMonitoring = () => {
                                                                         <span>Kwitansi</span>
                                                                     </button>
                                                                 )}
-                                                                {(row.paidAmount === 0 || row.status === 'Kurang Bayar') && (
+                                                                {!isDeveloperOnly && (row.paidAmount === 0 || row.status === 'Kurang Bayar') && (
                                                                     <button
                                                                         type="button"
                                                                         className="mon-act-btn is-invoice"
@@ -825,7 +864,7 @@ const PaymentMonitoring = () => {
                                                                         <span>Invoice</span>
                                                                     </button>
                                                                 )}
-                                                                {row.phone && row.status !== 'Lunas' && (
+                                                                {!isDeveloperOnly && row.phone && row.status !== 'Lunas' && (
                                                                     <button
                                                                         type="button"
                                                                         className="mon-act-btn is-wa"
@@ -913,7 +952,7 @@ const PaymentMonitoring = () => {
                                                             <span>Kwitansi</span>
                                                         </button>
                                                     )}
-                                                    {(row.paidAmount === 0 || row.status === 'Kurang Bayar') && (
+                                                    {!isDeveloperOnly && (row.paidAmount === 0 || row.status === 'Kurang Bayar') && (
                                                         <button
                                                             type="button"
                                                             className="mon-act-btn is-invoice"
@@ -923,7 +962,7 @@ const PaymentMonitoring = () => {
                                                             <span>Invoice</span>
                                                         </button>
                                                     )}
-                                                    {row.phone && row.status !== 'Lunas' && (
+                                                    {!isDeveloperOnly && row.phone && row.status !== 'Lunas' && (
                                                         <button
                                                             type="button"
                                                             className="mon-act-btn is-wa"
@@ -1285,14 +1324,16 @@ const PaymentMonitoring = () => {
                                         </button>
                                         {selectedRow.status === 'Kurang Bayar' && (
                                             <>
-                                                <button
-                                                    type="button"
-                                                    className="mon-act-btn is-invoice"
-                                                    onClick={() => handlePrintInvoice(selectedRow)}
-                                                >
-                                                    <FileText size={16} aria-hidden="true" />
-                                                    <span>Cetak Invoice Kekurangan</span>
-                                                </button>
+                                                {!isDeveloperOnly && (
+                                                    <button
+                                                        type="button"
+                                                        className="mon-act-btn is-invoice"
+                                                        onClick={() => handlePrintInvoice(selectedRow)}
+                                                    >
+                                                        <FileText size={16} aria-hidden="true" />
+                                                        <span>Cetak Invoice Kekurangan</span>
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     className="mon-save-status-btn"
@@ -1350,14 +1391,16 @@ const PaymentMonitoring = () => {
                                         >
                                             {savingStatus ? 'Menyimpan...' : 'Simpan Status'}
                                         </button>
-                                        <button
-                                            type="button"
-                                            className="mon-act-btn is-invoice"
-                                            onClick={() => handlePrintInvoice(selectedRow)}
-                                        >
-                                            <FileText size={16} aria-hidden="true" />
-                                            <span>Cetak Invoice</span>
-                                        </button>
+                                        {!isDeveloperOnly && (
+                                            <button
+                                                type="button"
+                                                className="mon-act-btn is-invoice"
+                                                onClick={() => handlePrintInvoice(selectedRow)}
+                                            >
+                                                <FileText size={16} aria-hidden="true" />
+                                                <span>Cetak Invoice</span>
+                                            </button>
+                                        )}
                                     </div>
                                 </form>
                             )}
