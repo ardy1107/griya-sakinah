@@ -112,6 +112,9 @@ const PaymentMonitoring = () => {
     );
     const [showChartsMobile, setShowChartsMobile] = useState(false);
     const [showPelunasanInMatrix, setShowPelunasanInMatrix] = useState(false);
+    const [listScope, setListScope] = useState(() =>
+        user?.role === 'developer' ? 'active_only' : 'all'
+    );
 
     // 4 Interactive Cross-Year Filters + Search
     const [yearFilter, setYearFilter] = useState(() =>
@@ -157,7 +160,7 @@ const PaymentMonitoring = () => {
 
     useEffect(() => {
         setVisibleCount(PAGE_SIZE);
-    }, [yearFilter, monthFilter, blockFilter, statusFilter, searchTerm]);
+    }, [yearFilter, monthFilter, blockFilter, statusFilter, searchTerm, listScope]);
 
     useEffect(() => {
         if (!selectedRow) return undefined;
@@ -278,12 +281,23 @@ const PaymentMonitoring = () => {
     }, [matrixUnits, matrixLookup]);
 
     const handleResetFilters = () => {
-        setYearFilter(String(now.getFullYear()));
-        setMonthFilter(String(now.getMonth()));
+        setYearFilter(isDeveloperOnly ? 'all' : String(now.getFullYear()));
+        setMonthFilter(isDeveloperOnly ? 'all' : String(now.getMonth()));
         setBlockFilter('all');
         setStatusFilter('all');
         setSearchTerm('');
+        setListScope(isDeveloperOnly ? 'active_only' : 'all');
     };
+
+    const isNonEditableStatusRow = (row) =>
+        !row ||
+        row.status === 'Menunggu Pelunasan' ||
+        isSettledStatus(row.status) ||
+        row.unit?.status === 'pending_lunas' ||
+        row.unit?.status === 'lunas';
+
+    const canEditRowStatus = (row) =>
+        !isDeveloperOnly && row?.paidAmount === 0 && !isNonEditableStatusRow(row);
 
     const openRowModal = (row) => {
         setSelectedRow(row);
@@ -375,7 +389,20 @@ const PaymentMonitoring = () => {
         }
     };
 
-    const displayedRows = filteredRows.slice(0, visibleCount);
+    const scopedFilteredRows = useMemo(() => {
+        if (statusFilter !== 'all' || listScope === 'all') {
+            return filteredRows;
+        }
+        if (listScope === 'paid') {
+            return filteredRows.filter((r) => r.paidAmount > 0);
+        }
+        // 'active_only': hide Menunggu Pelunasan / Lunas units without payment in that period
+        return filteredRows.filter(
+            (r) => r.paidAmount > 0 || (r.status !== 'Menunggu Pelunasan' && r.unit?.status !== 'pending_lunas' && r.unit?.status !== 'lunas')
+        );
+    }, [filteredRows, statusFilter, listScope]);
+
+    const displayedRows = scopedFilteredRows.slice(0, visibleCount);
     const activePeriodSummary = [
         yearFilter === 'all' ? 'Semua Tahun' : yearFilter,
         monthFilter === 'all' ? 'Semua Bulan' : MONTHS_ID[Number(monthFilter)],
@@ -389,7 +416,10 @@ const PaymentMonitoring = () => {
         <div className="monitoring-page">
             {/* Header */}
             <div className="monitoring-header">
-                <div>
+                <div className="monitoring-title-group">
+                    <span className="monitoring-eyebrow">
+                        {isDeveloperOnly ? 'Sinkronisasi Catatan' : 'Monitoring Angsuran'}
+                    </span>
                     <h1>{isDeveloperOnly ? 'Cek & Review Pembayaran' : 'Monitoring Pembayaran Warga'}</h1>
                     <p>
                         {isDeveloperOnly
@@ -485,7 +515,7 @@ const PaymentMonitoring = () => {
 
             {/* 4 Interactive Cross-Year Filters + Search */}
             <section className="mon-filter-card" aria-label="Filter Interaktif Lintas Tahun">
-                <div className="mon-filter-grid">
+                <div className={`mon-filter-grid ${activeView === 'matriks' ? 'is-matrix-filter' : ''}`}>
                     <div className="mon-filter-field">
                         <label htmlFor="mon-year">Tahun</label>
                         <select
@@ -749,8 +779,33 @@ const PaymentMonitoring = () => {
                         <div className="mon-detail-head">
                             <div>
                                 <h2>Detail Transaksi &amp; Status Warga</h2>
-                                <p>{activePeriodSummary} ({filteredRows.length} data)</p>
+                                <p>{activePeriodSummary} ({scopedFilteredRows.length} data)</p>
                             </div>
+                            {statusFilter === 'all' && (
+                                <div className="mon-scope-pills" role="group" aria-label="Filter cepat daftar transaksi">
+                                    <button
+                                        type="button"
+                                        className={`mon-scope-pill ${listScope === 'active_only' ? 'is-active' : ''}`}
+                                        onClick={() => setListScope('active_only')}
+                                    >
+                                        Unit Aktif
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`mon-scope-pill ${listScope === 'paid' ? 'is-active' : ''}`}
+                                        onClick={() => setListScope('paid')}
+                                    >
+                                        Setoran Masuk
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`mon-scope-pill ${listScope === 'all' ? 'is-active' : ''}`}
+                                        onClick={() => setListScope('all')}
+                                    >
+                                        Semua Unit
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
                         {loading ? (
@@ -781,7 +836,7 @@ const PaymentMonitoring = () => {
                                         <tbody>
                                             {displayedRows.map((row) => {
                                                 const slug = STATUS_SLUG[row.status] || 'belum-mulai';
-                                                const canEditFollowUp = row.paidAmount === 0;
+                                                const canEditFollowUp = canEditRowStatus(row);
                                                 return (
                                                     <tr
                                                         key={row.id}
@@ -797,13 +852,13 @@ const PaymentMonitoring = () => {
                                                         title="Klik untuk lihat detail pembayaran"
                                                     >
                                                         <td className="mon-mono">{row.txId}</td>
-                                                        <td>{row.monthShort} {row.year}</td>
-                                                        <td>
+                                                        <td className="mon-nowrap">{row.monthShort} {row.year}</td>
+                                                        <td className="mon-nowrap">
                                                             <span className="mon-block-pill">{row.blockNumber}</span>
                                                             <span className="mon-block-sub">{row.blockGroup}</span>
                                                         </td>
                                                         <td className="mon-resident-cell">{row.residentName}</td>
-                                                        <td>{row.paymentDate ? formatDate(row.paymentDate) : '-'}</td>
+                                                        <td className="mon-nowrap">{row.paymentDate ? formatDate(row.paymentDate) : '-'}</td>
                                                         <td className="mon-amount-cell">
                                                             <strong>{formatRupiah(row.paidAmount)}</strong>
                                                             {row.shortfallAmount > 0 && row.standardAmount > 0 && (
@@ -812,7 +867,7 @@ const PaymentMonitoring = () => {
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td onClick={(e) => e.stopPropagation()}>
+                                                        <td className="mon-nowrap" onClick={(e) => e.stopPropagation()}>
                                                             {canEditFollowUp ? (
                                                                 <select
                                                                     aria-label={`Ubah status ${row.blockNumber}`}
@@ -836,7 +891,7 @@ const PaymentMonitoring = () => {
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td>{formatCleanInstallment(row.installmentLabel) || '-'}</td>
+                                                        <td className="mon-nowrap">{formatCleanInstallment(row.installmentLabel) || '-'}</td>
                                                         <td className="mon-notes-cell" title={row.notes}>
                                                             {row.notes}
                                                         </td>
@@ -888,7 +943,7 @@ const PaymentMonitoring = () => {
                                 <div className="mon-mobile-list">
                                     {displayedRows.map((row) => {
                                         const slug = STATUS_SLUG[row.status] || 'belum-mulai';
-                                        const canEditFollowUp = row.paidAmount === 0;
+                                        const canEditFollowUp = canEditRowStatus(row);
                                         return (
                                             <article
                                                 key={row.id}
@@ -978,14 +1033,14 @@ const PaymentMonitoring = () => {
                                     })}
                                 </div>
 
-                                {visibleCount < filteredRows.length && (
+                                {visibleCount < scopedFilteredRows.length && (
                                     <div className="mon-load-more-wrap">
                                         <button
                                             type="button"
                                             className="mon-load-more-btn"
                                             onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
                                         >
-                                            Tampilkan Lebih Banyak ({filteredRows.length - visibleCount} lagi)
+                                            Tampilkan Lebih Banyak ({scopedFilteredRows.length - visibleCount} lagi)
                                         </button>
                                     </div>
                                 )}
@@ -1322,18 +1377,16 @@ const PaymentMonitoring = () => {
                                             <Printer size={16} aria-hidden="true" />
                                             <span>Cetak Kwitansi PDF</span>
                                         </button>
-                                        {selectedRow.status === 'Kurang Bayar' && (
+                                        {!isDeveloperOnly && selectedRow.status === 'Kurang Bayar' && (
                                             <>
-                                                {!isDeveloperOnly && (
-                                                    <button
-                                                        type="button"
-                                                        className="mon-act-btn is-invoice"
-                                                        onClick={() => handlePrintInvoice(selectedRow)}
-                                                    >
-                                                        <FileText size={16} aria-hidden="true" />
-                                                        <span>Cetak Invoice Kekurangan</span>
-                                                    </button>
-                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="mon-act-btn is-invoice"
+                                                    onClick={() => handlePrintInvoice(selectedRow)}
+                                                >
+                                                    <FileText size={16} aria-hidden="true" />
+                                                    <span>Cetak Invoice Kekurangan</span>
+                                                </button>
                                                 <button
                                                     type="button"
                                                     className="mon-save-status-btn"
@@ -1355,7 +1408,7 @@ const PaymentMonitoring = () => {
                                         </Link>
                                     </div>
                                 </>
-                            ) : (
+                            ) : canEditRowStatus(selectedRow) ? (
                                 <form onSubmit={handleSaveFollowUpStatus} className="mon-followup-form">
                                     <div className="mon-filter-field">
                                         <label htmlFor="edit-followup-status">Ubah Status Tindak Lanjut</label>
@@ -1391,18 +1444,26 @@ const PaymentMonitoring = () => {
                                         >
                                             {savingStatus ? 'Menyimpan...' : 'Simpan Status'}
                                         </button>
-                                        {!isDeveloperOnly && (
-                                            <button
-                                                type="button"
-                                                className="mon-act-btn is-invoice"
-                                                onClick={() => handlePrintInvoice(selectedRow)}
-                                            >
-                                                <FileText size={16} aria-hidden="true" />
-                                                <span>Cetak Invoice</span>
-                                            </button>
-                                        )}
+                                        <button
+                                            type="button"
+                                            className="mon-act-btn is-invoice"
+                                            onClick={() => handlePrintInvoice(selectedRow)}
+                                        >
+                                            <FileText size={16} aria-hidden="true" />
+                                            <span>Cetak Invoice</span>
+                                        </button>
                                     </div>
                                 </form>
+                            ) : (
+                                <div className="mon-modal-doc-actions">
+                                    <Link
+                                        to={`/angsuran/admin/units/${selectedRow.unitId}`}
+                                        className="mon-act-btn is-edit"
+                                    >
+                                        <ExternalLink size={15} aria-hidden="true" />
+                                        <span>Lihat Profil Unit</span>
+                                    </Link>
+                                </div>
                             )}
                         </div>
                     </div>
