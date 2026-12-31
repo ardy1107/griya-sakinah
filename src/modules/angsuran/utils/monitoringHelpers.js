@@ -184,7 +184,7 @@ export const buildMonitoringRecords = ({
 
     units.forEach((unit) => {
         const std = Number(unit.monthlyPayment || 0);
-        if (std <= 0 || unit.status === 'pending_lunas' || unit.status === 'lunas') return;
+        if (std <= 0) return;
 
         // Collect total paid per absolute month index across all years for this unit
         const unitPaidByMonthInt = new Map();
@@ -239,14 +239,18 @@ export const buildMonitoringRecords = ({
                 }
             }
 
-            // Priority 2: Cover upcoming empty months up to current month (rapel di muka)
-            for (let i = 0; i < gapMonths.length && rem >= std * 0.85; i += 1) {
-                const gap = gapMonths[i];
-                if (gap.mInt > src.mInt && !coveredSet.has(gap.key)) {
+            // Priority 2: Cover consecutive empty months immediately following surplus (rapel di muka)
+            const gapByMonthInt = new Map(gapMonths.map((g) => [g.mInt, g]));
+            let nextForward = src.mInt + 1;
+            while (rem >= std * 0.85 && nextForward <= currentMonthInt) {
+                const gap = gapByMonthInt.get(nextForward);
+                if (!gap) break;
+                if (!coveredSet.has(gap.key)) {
                     coveredSet.add(gap.key);
                     rapelCoverageIndex.set(gap.key, src.label);
                     rem -= std;
                 }
+                nextForward += 1;
             }
         });
     });
